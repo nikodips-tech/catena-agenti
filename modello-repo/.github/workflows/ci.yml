@@ -6,18 +6,24 @@ name: CI
 on:
   pull_request:
     branches: [develop, master]
+  # Ogni unione in develop: la CI completa, che salva la cache e dà i check alla PR di
+  # release (stesso commit di develop: la release non rifà la CI)
+  push:
+    branches: [develop]
   workflow_dispatch:
 
 permissions:
   contents: read
   packages: read   # il container su ghcr.io, anche privato
 
-# Un commit nuovo sulla pull request ferma la CI di quello prima: conta solo l'ultimo
+# Conta solo l'ultimo commit: di una pull request, o di develop
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  group: ci-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   ci:
+    # La PR di release ha i check del push in develop sullo stesso commit
+    if: ${{ !startsWith(github.head_ref, 'release/') }}
     uses: nikodips-tech/catena-agenti/.github/workflows/ci.yml@v2
     secrets: inherit

@@ -4,8 +4,9 @@
 # CI e catena giudicano allo stesso modo per costruzione (docs/ci.md).
 #
 # I nomi dei check, per il ruleset, sono fissi: <job del wrapper> / cambi, lint, tipi, test,
-# test-db, build <servizio>, migrazioni. Con sola documentazione i passi si saltano (non i
-# job: un job saltato non dà il nome del check) e i controlli finiscono verdi.
+# test-db, build <servizio>, migrazioni. In una PR senza codice (nessun file, o solo
+# documentazione e .github/) i job dei controlli si saltano, e un job saltato conta come
+# verde. Build ha la matrice, e saltato perderebbe il nome: lì si saltano i passi.
 #
 # Gira il codice della pull request: niente segreti e token in sola lettura.
 name: Catena CI
@@ -23,7 +24,7 @@ on:
         required: false
     outputs:
       codice:
-        description: si | no (no se la PR cambia solo documentazione), per i job del progetto
+        description: si | no (no se la PR non cambia codice), per i job del progetto
         value: ${{ jobs.cambi.outputs.codice }}
 
 permissions:
@@ -40,6 +41,10 @@ jobs:
     timeout-minutes: 5
     outputs:
       codice: ${{ steps.c.outputs.codice }}
+      lint: ${{ steps.c.outputs.lint }}
+      tipi: ${{ steps.c.outputs.tipi }}
+      test: ${{ steps.c.outputs.test }}
+      test_db: ${{ steps.c.outputs.test_db }}
       immagini: ${{ steps.c.outputs.immagini }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,23 +65,25 @@ jobs:
           BASE: ${{ github.base_ref }}
         run: bash "$CATENA/scripts/ci/cambi.sh"
 
-  controlli:
+  # lint, tipi, test, test-db: quattro job e non una matrice, perché un job saltato con `if`
+  # conta come verde solo se il suo nome è fisso. Si saltano senza codice o se il controllo
+  # non è configurato; se `cambi` non riesce girano e falliscono, mai verdi per errore.
+  lint:
     needs: cambi
-    name: ${{ matrix.controllo }}
+    if: ${{ !cancelled() && (needs.cambi.result != 'success' || needs.cambi.outputs.lint == 'si') }}
     runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 30
-    permissions:
+    permissions: &permessi
       contents: read
       packages: read   # il container su ghcr.io, anche privato (scripts/immagine.sh)
-    strategy:
-      fail-fast: false
-      matrix:
-        controllo: [lint, tipi, test, test-db]
     env:
-      CODICE: ${{ needs.cambi.outputs.codice }}
-    steps:
+      CONTROLLO: lint
+      CHIAVE: lint
+    steps: &passi
+      - name: Esito di cambi
+        if: needs.cambi.result != 'success'
+        run: echo "::error::il job cambi non è riuscito" && exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.CODICE == 'si'
         with:
           repository: ${{ inputs.catena_repo }}
           ref: ${{ github.job_workflow_sha }}
@@ -84,14 +91,12 @@ jobs:
           token: ${{ secrets.CATENA_TOKEN || github.token }}
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.CODICE == 'si'
         with:
           path: repo
           persist-credentials: false
       # Cache delle dipendenze (chiave `cache`): nelle PR solo lettura; la salva il job test
       # fuori dalle PR (push o avvio a mano su develop), dove gira codice già rivisto
       - id: cache
-        if: env.CODICE == 'si'
         run: bash "$CATENA/scripts/ci/cache.sh"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: ripristino
@@ -101,20 +106,51 @@ jobs:
           key: ${{ steps.cache.outputs.chiave }}
           restore-keys: ${{ steps.cache.outputs.prefisso }}
       - name: Immagine del container
-        if: env.CODICE == 'si'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash "$CATENA/scripts/immagine.sh" "${{ matrix.controllo == 'test-db' && 'test_db' || matrix.controllo }}"
-      - name: ${{ matrix.controllo }}
-        if: env.CODICE == 'si'
-        run: bash "$CATENA/scripts/ci/controllo.sh" "${{ matrix.controllo }}"
+        run: bash "$CATENA/scripts/immagine.sh" "$CHIAVE"
+      - name: ${{ env.CONTROLLO }}
+        run: bash "$CATENA/scripts/ci/controllo.sh" "$CONTROLLO"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: >-
-          steps.cache.outputs.chiave != '' && matrix.controllo == 'test' &&
+          steps.cache.outputs.chiave != '' && env.CONTROLLO == 'test' &&
           github.event_name != 'pull_request' && steps.ripristino.outputs.cache-hit != 'true'
         with:
           path: ${{ steps.cache.outputs.percorsi }}
           key: ${{ steps.cache.outputs.chiave }}
+
+  tipi:
+    needs: cambi
+    if: ${{ !cancelled() && (needs.cambi.result != 'success' || needs.cambi.outputs.tipi == 'si') }}
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 30
+    permissions: *permessi
+    env:
+      CONTROLLO: tipi
+      CHIAVE: tipi
+    steps: *passi
+
+  test:
+    needs: cambi
+    if: ${{ !cancelled() && (needs.cambi.result != 'success' || needs.cambi.outputs.test == 'si') }}
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 30
+    permissions: *permessi
+    env:
+      CONTROLLO: test
+      CHIAVE: test
+    steps: *passi
+
+  test-db:
+    needs: cambi
+    if: ${{ !cancelled() && (needs.cambi.result != 'success' || needs.cambi.outputs.test_db == 'si') }}
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 30
+    permissions: *permessi
+    env:
+      CONTROLLO: test-db
+      CHIAVE: test_db
+    steps: *passi
 
   build:
     needs: cambi
@@ -147,9 +183,14 @@ jobs:
 
   # Migrazioni distruttive (in un hotfix bloccano) e test indeboliti (spenti: bloccano)
   migrazioni:
+    needs: cambi
+    if: ${{ !cancelled() && (needs.cambi.result != 'success' || needs.cambi.outputs.codice == 'si') }}
     runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 5
     steps:
+      - name: Esito di cambi
+        if: needs.cambi.result != 'success'
+        run: echo "::error::il job cambi non è riuscito" && exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.catena_repo }}

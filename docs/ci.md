@@ -10,22 +10,45 @@ modo diverso.
 
 | Check | Cosa fa | Chiavi |
 |---|---|---|
-| `ci / cambi` | decide se c'è codice da controllare: con sola documentazione (`docs`) gli altri passano subito | `docs` |
-| `ci / lint`, `ci / tipi`, `ci / test`, `ci / test-db` | `controlli.sh install` e il controllo, nel container; non configurato → verde | `lint`, `tipi`, `test`, `test_db` (+ `db_avvia`, `db_ferma`), `container`, `cartella`, `installa` |
+| `ci / cambi` | decide cosa controllare: in una PR senza codice (nessun file cambiato, o solo `docs` e `.github/`) gli altri si saltano | `docs` |
+| `ci / lint`, `ci / tipi`, `ci / test`, `ci / test-db` | `controlli.sh install` e il controllo, nel container; non configurato → job saltato | `lint`, `tipi`, `test`, `test_db` (+ `db_avvia`, `db_ferma`), `container`, `cartella`, `installa` |
 | `ci / build <servizio>` | costruisce ogni immagine (solo in locale, niente push) | `dockerfile` o `immagini` |
 | `ci / migrazioni` | istruzioni distruttive nelle migrazioni nuove (in un `hotfix/*` bloccano) e test indeboliti: `.skip`, `.only`, `.todo`, `xit` bloccano; test cancellati o casi in meno si segnalano | `migrazioni`, `file_test` |
 
-`ci` è il nome del job nel wrapper. I nomi sono fissi: il ruleset li richiede così. Si
-saltano i passi e non i job, perché un job saltato non dà il nome del check.
+`ci` è il nome del job nel wrapper. I nomi sono fissi: il ruleset li richiede così. Un job
+saltato con `if` conta come verde per il ruleset, purché il suo nome sia fisso: per questo
+i controlli sono quattro job e non una matrice. `build` ha la matrice delle immagini, e
+saltato perderebbe il nome: senza codice parte e salta i passi. Se `cambi` non riesce, gli
+altri girano e falliscono, mai verdi per errore.
 
 Il wrapper può avere job propri (gli e2e, solo a mano). L'output `codice` (`si`/`no`) dice
-se la PR cambia solo documentazione:
+se la PR cambia codice:
 
 ```yaml
   e2e:
     needs: ci
     if: github.event_name == 'workflow_dispatch' && inputs.e2e == 'si' && needs.ci.outputs.codice == 'si'
 ```
+
+## Quando gira
+
+Una modifica passa da una CI completa sulla sua PR e una dopo l'unione in develop; le altre
+PR del rilascio non rifanno i controlli.
+
+| Evento | CI | Perché |
+|---|---|---|
+| PR verso develop (o hotfix verso master) | completa | il controllo della modifica |
+| PR senza codice: solo `docs`, `.github/`, o nessun file (il riporto master → develop) | job saltati | non c'è nulla da controllare; dopo l'unione il push in develop rifà tutto |
+| push in develop | sempre completa | develop come risulta dopo l'unione, la cache, e i check della PR di release |
+| PR di release (`release/*` → master) | non parte (`if` nel wrapper) | `release/x.y.z` punta allo stesso commit di develop, che ha già i check del push: il ruleset di master li vede |
+
+Il push in develop non si salta mai, neanche senza codice: un commit con gli stessi file di
+uno rosso, o di uno la cui CI è stata fermata, risulterebbe verde senza controlli, e la PR di
+release lo erediterebbe. Un nuovo push in develop ferma la CI di quello prima
+(`concurrency` del wrapper): la release si sposta sempre sull'ultimo.
+
+Per questo il wrapper deve avere insieme `push: branches: [develop]` e l'`if` sui rami
+`release/*`: con l'`if` e senza push la PR di release resterebbe in attesa dei check.
 
 ## Cache delle dipendenze
 
@@ -36,7 +59,7 @@ ripristinano quelle cartelle prima di `installa`. La chiave è l'hash dei file d
 - **Chi la scrive**: solo il job `test`, e solo fuori dalle pull request (push o avvio a mano
   su `develop`), dove gira codice già rivisto. Le PR e il developer la leggono soltanto, così
   né il codice di una PR né quello dell'agente possono avvelenarla. Per averla, il wrapper
-  del progetto aggiunge `push: branches: [develop]` agli eventi.
+  del progetto ha `push: branches: [develop]` agli eventi (come nel modello).
 - **Cosa metterci**: ciò che si scarica, che npm e cargo verificano con gli hash del
   lockfile (es. `npm_config_cache` e `CARGO_HOME` puntati in `/lavoro/.cache/…` con
   `container_opzioni: -e npm_config_cache=/lavoro/.cache/npm -e CARGO_HOME=/lavoro/.cache/cargo`),
