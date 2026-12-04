@@ -21,6 +21,8 @@ runner da soli.
 - **Docker** dentro l'ambiente del job, senza accesso al Docker della macchina: i controlli
   girano in `docker run` (`scripts/controlli.sh`), la CI costruisce le immagini con buildx,
   `db_avvia` usa `docker compose`.
+- **Runner Actions 2.334 o più recente**: i workflow scaricano la catena dal proprio commit
+  (`job.workflow_sha`); con un runner più vecchio il checkout della catena fallisce.
 - `git`, `gh`, `jq`, `curl`, `node` e `npm` (con un prefisso globale scrivibile: il passo
   Claude Code fa `npm install -g`), GNU `grep` (con `-P`), `coreutils`.
 - Uscita verso GitHub, ghcr.io, il registry npm e l'API di Anthropic.
