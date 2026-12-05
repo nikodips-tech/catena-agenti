@@ -12,7 +12,7 @@ delle tre aggiunge qualcosa, cioè quando valgono tutte queste condizioni:
 1. **Chiusa.** Chi ha il contesto (la conversazione, l'issue) sa già esattamente cosa fare:
    nessuna decisione di progettazione resta aperta.
 2. **Indivisibile.** Si consegna in una sola PR, in una sola sessione, senza decomporla.
-3. **Verificabile dalla CI.** Lint, tipi e test del progetto bastano a dire che è giusta; chi
+3. **Verificabile dai controlli.** Lint, tipi e test del progetto bastano a dire che è giusta; chi
    la fa scrive i test che servono nella stessa passata.
 4. **Fuori dalle aree delicate.** Non tocca dati esistenti del database, autenticazione,
    pagamenti, segreti, `.github/`, `CLAUDE.md`, `.claude/`, migrazioni distruttive.
@@ -35,9 +35,9 @@ La decisione è sempre leggibile dopo: nella PR o nella specifica.
 
 ## Cosa resta uguale nelle due corsie
 
-- La **CI** e i **controlli obbligatori** del ruleset.
-- L'**unione** (`unione.yml`): a CI verde, squash con il prefisso giusto, ramo cancellato,
-  staging. Vale per qualsiasi PR verso `develop` con `unione-automatica`, da qualunque corsia.
+- La **verifica** e il **controllo obbligatorio** del ruleset.
+- L'**unione** (`unione.yml`): a verifica verde, squash con il prefisso giusto, ramo cancellato.
+  Vale per qualsiasi PR verso `develop` con `unione-automatica`, da qualunque corsia.
 - Le **regole dei file protetti**.
 - **Mai in master da soli**: la PR verso `master` (hotfix compresi) la unisce sempre il
   proprietario; l'unione la salta anche se ha `unione-automatica`.
@@ -53,7 +53,7 @@ La decisione è sempre leggibile dopo: nella PR o nella specifica.
    `docs/esempi/pr-diretta.md`, etichetta `task` (o `hotfix`). Solo verso `develop` anche
    `unione-automatica`, se il proprietario non ha chiesto di unirla lui; un hotfix lo unisce
    sempre lui.
-6. Niente altro: la CI, l'unione, la release e lo staging fanno il resto.
+6. Niente altro: la verifica, l'unione, la release e lo staging fanno il resto.
 
 ## Corsia diretta da un'issue: cosa cambia nella catena
 
@@ -62,6 +62,6 @@ La decisione è sempre leggibile dopo: nella PR o nella specifica.
   tentativi.
 - Niente revisore né editor: la PR si apre subito, con `unione-automatica`. Eccezione: se il
   developer ha modificato o cancellato test della base, prima della PR parte il revisore (che
-  giudica la modifica con le note del developer); vale anche dopo una riparazione della CI.
+  giudica la modifica con le note del developer); vale anche dopo una riparazione della verifica.
 - Se il developer fallisce 2 volte, l'escalation al team leader può `riformula`re: la catena
   passa alla corsia completa (nuova `## Specifica` con `Corsia: completa` e sub-issue).

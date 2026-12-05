@@ -10,7 +10,7 @@ proprietario ──auto──► AVVIO (A) ──► TEAM LEADER (C opus, poi A)
                                         │ corsia diretta ──────────────────────┐
                                         ▼ corsia completa                      │
                    ┌──► DEVELOPER (C sonnet, poi A): test, poi codice ◄── tentativo+1 (wip:)
-                   │        │ verde: feat: #n                                 │ rosso ×2
+                   │        │ fatto: feat: #n                               │ rosso ×2
                    │ prossimo sotto-task ◄──┤                                 ▼
                    │                        │ finiti        ESCALATION: TEAM LEADER (C opus)
                    │                        ▼                 riformula ──► sotto-task nuovi
@@ -20,10 +20,10 @@ proprietario ──auto──► AVVIO (A) ──► TEAM LEADER (C opus, poi A)
                                                     ▼
                                              EDITOR (C haiku, poi A) ── docs: #n
                                                     ▼
-                                      CHIUSURA (App): PR ──► CI del progetto
+                                      CHIUSURA (App): PR ──► VERIFICA del progetto
                                                                 ▼
-                                 UNIONE (A + App) ◄── workflow_run ── verde: squash, chiudi, staging
-                                                    rosso: RIPARAZIONE ─► DEVELOPER (1 volta) ─► CHIUSURA
+                                 UNIONE (A + App) ◄── workflow_run ── verde e develop fermo: squash, chiudi
+                                                    rosso: RIPARAZIONE ─► DEVELOPER (1 volta) ─► CHIUSURA; develop avanti: ramo aggiornato, verifica di nuovo
                                                     ▼
                                                   CODA ──► AVVIO della prossima con `auto`
 GUARDIANO (ogni ora, A): issue in corso (turn-*) ferme ─► AVVIO (ripartenza)
@@ -56,25 +56,25 @@ alla volta (l'issue in coda tiene `auto`). Preflight (`preflight.sh`). Poi la ri
    non entra nel contesto di Claude); `agente.sh` lancia la CLI senza nessun token di
    piattaforma nell'ambiente; `raccolta.sh` misura le modifiche rispetto al commit di
    partenza, ripristina i file protetti, gli e2e e i test bloccati dal revisore, scarta quelli fuori ambito,
-   formatta, riallinea le dipendenze con `aggiorna` se manifest o lock sono cambiati, esegue i controlli (developer), scrive l'artifact `esito`.
+   formatta (`controlli.sh formatta`, senza far entrare rumore), riallinea le dipendenze con `aggiorna` se manifest o lock sono cambiati, scrive l'artifact `esito`. La suite completa non la lancia: la fa la verifica.
 2. `esito` (A scrittura): `esito-<ruolo>.sh` applica la patch, committa, pusha, commenta,
-   etichetta e avvia il passo dopo con `passo` (un `workflow_dispatch` del wrapper
-   del progetto). Un'esecuzione annullata non arriva qui.
+   etichetta e avvia il passo dopo con `passo` (un `workflow_dispatch` di `sviluppo.yml`
+   nel progetto). Un'esecuzione annullata non arriva qui.
 
 ### Developer
 Per ogni sotto-task, in TDD: prima i test, eseguiti perché falliscano, poi il codice, poi
-tutti i controlli. I test della base può modificarli e cancellarli se il sotto-task cambia o
+i controlli mirati. I test della base può modificarli e cancellarli se il sotto-task cambia o
 toglie il comportamento che verificano; il perché lo scrive in `note-developer.md` (la
 raccolta lo sposta fuori dal repo). Lo script ripristina solo gli e2e, i file protetti e i
 test che il revisore ha bloccato (riga `Test bloccati:` del sotto-task). Quelli aggiunti sul
 ramo sono suoi. Con `Test: no` non scrive test. Strumenti: Read, Glob, Grep, Write, Edit, e
-Bash solo su `controlli.sh` e `rimuovi.sh`: con il secondo cancella i file che il sotto-task
-chiede di togliere (mai protetti o e2e), così rilancia subito i controlli; la cancellazione
-entra nel commit e il revisore la vede nel diff. Verde: un commit `feat: #n` che assorbe i
+Bash solo su `esegui.sh`, `controlli.sh` e `rimuovi.sh`. Con `esegui.sh "<comando>"` lancia i comandi del progetto (presi dal suo `CLAUDE.md`, per esempio `pytest backend/tests/test_x.py`) nel container, senza accesso ai segreti del runner: a video solo le ultime righe, il log intero su file. Con `rimuovi.sh` cancella i file che il sotto-task
+chiede di togliere (mai protetti o e2e); la cancellazione
+entra nel commit e il revisore la vede nel diff. Fatto: la raccolta formatta e, se il lavoro c'è, un commit `feat: #n` che assorbe i
 tentativi precedenti, con nel corpo note e test della base toccati; in corsia diretta e nelle
-riparazioni, se ha toccato test della base parte il revisore invece della chiusura. Rosso: il
+riparazioni, se ha toccato test della base parte il revisore invece della chiusura. Fallito (nessun file toccato, o `aggiorna` rosso): il
 lavoro resta sul ramo come `wip: #n tentativo k`, il tentativo dopo riceve l'errore e
-corregge. Al secondo rosso, escalation al team leader; subito, se lo script ha ripristinato
+corregge. Al secondo fallimento, escalation al team leader; subito, se lo script ha ripristinato
 test bloccati (il tentativo dopo rifarebbe la stessa modifica). Il revisore riceve i test
 della base modificati (M) o cancellati (D) e le note, e li giudica; con `ripristina` lo script
 li rimette come nella base e li blocca per i sotto-task che seguono.
@@ -88,19 +88,22 @@ al proprietario (`turn-human`) o riformula. Al massimo 2 domande per sotto-task;
 una domanda senza risposta, riparte dal team leader.
 
 ### Chiusura (`chiusura.sh`, App)
-PR dal ramo alla base, aperta dall'App: la CI parte da sola (con il token di Actions no). PR
-già aperta: commit vuoto dell'App per rilanciare la CI. Etichette sulla PR con il token di
+PR dal ramo alla base, aperta dall'App: la verifica parte da sola (con il token di Actions no). PR
+già aperta: commit vuoto dell'App per rilanciare la verifica. Etichette sulla PR con il token di
 Actions. Commento `## Pull request pronta`. Con le riserve del revisore la PR si unisce lo
 stesso (task): le riserve sono in fondo al corpo della PR e il proprietario le guarda prima del
-passaggio in master. Gli hotfix li unisce lui.
+passaggio in master. Gli hotfix verso master li unisce l'App solo dopo l'approvazione del proprietario (`docs/rilascio.md`).
 
 ### Unione (`unione.sh`, App per il merge)
-Solo PR con `unione-automatica` e CI dell'ultimo commit. Verde: squash con titolo
+Solo PR con `unione-automatica` e verifica dell'ultimo commit (`docs/verifica.md`). Verde:
+se develop è ancora sul commit su cui la verifica ha girato, squash con titolo
 `<prefisso>: <titolo> (#issue)`, ramo cancellato, issue chiusa (con `chiudi_issue:
-produzione` resta aperta con `in-develop` fino al rilascio), commento, staging secondo
-`.catena.yml`. Rosso: `## Riparazione 1` e developer sull'issue con job falliti e log; la
-seconda volta `turn-human`. Se la riparazione tocca test della base, prima della chiusura parte
-il revisore. Poi la coda.
+produzione` resta aperta con `in-develop` fino al rilascio), commento. Se develop è andato
+avanti, il ramo si aggiorna (push dell'App), la verifica riparte e non si unisce. Rosso:
+`## Riparazione 1` e developer sull'issue con job falliti e log; la seconda volta
+`turn-human`. Se la riparazione tocca test della base, prima della chiusura parte il revisore.
+Poi la coda. Verso master (release e hotfix) non serve l'etichetta: la PR si unisce, con un
+merge commit, solo se la verifica è verde e il proprietario ha approvato l'ultimo commit.
 
 ### Guardiano (`guardiano.sh`)
 Se nessuna esecuzione della catena è attiva: la prima issue in corso (un `turn-*` diverso da `turn-human`) senza novità da più di
@@ -123,6 +126,6 @@ Ordine di grandezza per un'issue media in corsia completa con tre sotto-task: un
 diretta: un team leader breve e un developer. Il consumo di ogni passo (turni, USD, minuti) è
 nel commento che il passo lascia sull'issue o sul sotto-task.
 
-Cosa tiene bassi i token: le dipendenze installate prima di Claude; `controlli.sh` che stampa
-solo OK/FALLITO e trenta righe; i tentativi che ripartono dal lavoro già fatto (`wip:`); il
+Cosa tiene bassi i token: le dipendenze installate prima di Claude; `esegui.sh` e `controlli.sh` che stampano
+solo OK/FALLITO e poche righe, con il log intero su file; i tentativi che ripartono dal lavoro già fatto (`wip:`); il
 diff al revisore troncato; la corsia diretta.

@@ -1,41 +1,111 @@
-# Release, tag e chiusura delle issue
+# Rilascio: approvazione, staging, produzione
 
-Tre workflow riutilizzabili portano il lavoro da `develop` alla produzione. Nel progetto ci
-sono tre wrapper di poche righe (`modello-repo/.github/workflows/`); la logica sta in
+I flussi sono della catena, uguali per tutti i progetti. Il progetto dice solo *come* si fanno
+le cose sue, con `.catena/build.sh` e `.catena/deploy.sh` (`docs/configurazione.md`). Nel
+progetto c'è un solo file, `.github/workflows/rilascio.yml` (`modello-repo/`), con eventi e
+`uses: …@v3`; la logica sta in `.github/workflows/rilascio.yml` della catena e in
 `scripts/rilascio/`. Niente Claude.
 
-| Wrapper del progetto | Riutilizzabile | Quando | Cosa fa |
-|---|---|---|---|
-| `release.yml` (`Release`) | `release.yml` | push su develop, a mano, dopo `Tag master` | crea o aggiorna `release/x.y.z` e la PR verso master con le note dai commit; in cima migrazioni distruttive e issue `in-develop` con un commento senza risposta. Il numero: `feat` → minor, `fix` → patch, `!` o `BREAKING CHANGE` → major. Dopo un `Tag master` rimette in pari solo una release già aperta |
-| `tag-master.yml` (`Tag master`) | `tag-master.yml` | push su master | se il commit viene da `release/*` o `hotfix/*`: tag `x.y.z` (gli hotfix della catena prendono la patch successiva), issue citate nei commit della versione chiuse e senza `in-develop`, PR master → develop con merge automatico, ramo cancellato |
-| `in-develop.yml` (`In develop`) | `in-develop.yml` | PR unita in develop | le issue citate (`Refs #N`, `Closes`, `Fixes`, `Resolves`) ricevono un commento e `in-develop`. Si saltano il riporto di master e i rami della catena (`issue-N`), che segue l'unione |
+## Cosa succede, evento per evento
 
-Il merge della release in master lo fa il proprietario: è il suo OK al rilascio, e va fatto
-con un **merge commit**. Con uno squash i commit di develop non risultano in master: la
-release successiva li ritroverebbe tutti, con le note già rilasciate. Per questo il ruleset di
-master ammette solo il merge (`docs/esempi/ruleset-master.json`); in develop lo squash va
-bene. Se succede, `Tag master` lo segnala, e si rimedia con una PR da develop verso master
-unita con merge commit. La release non si apre se master e develop hanno gli stessi file.
+| Evento | Cosa fa |
+|---|---|
+| Push in develop | crea o aggiorna `release/x.y.z` e la PR verso master (`release.sh`); salva la cache delle dipendenze; lo staging se è acceso |
+| Approvazione del proprietario sulla PR di release o di hotfix | verifica con le immagini sul ramo della PR; verde: l'App unisce in master |
+| Push in master | tag `x.y.z`, issue della versione chiuse, riporto in develop (`tag-master.sh`); poi rimette in pari una release già aperta |
+| Push del tag `x.y.z` | le immagini della versione e `deploy.sh produzione` |
+| A mano | `staging-accendi`, `staging-spegni`, `produzione` (con la versione) |
 
-Il push del
-tag, fatto dall'App, fa partire il rilascio del progetto (`rilascio.yml`, che resta nel
-progetto con staging e anteprime).
+Il push in develop non fa verifiche: ogni modifica è già entrata testata come unita
+(`docs/verifica.md`). Le PR di release e di hotfix usano l'App (environment `agenti`, `secrets:
+inherit`): ciò che fa l'App fa partire gli altri workflow, il token di Actions no.
 
-Release e tag-master usano l'App della catena (environment `agenti`, `secrets:
-inherit`): ciò che fa l'App fa partire gli altri workflow, il token di Actions no. Leggono
-`.catena.yml` da develop (`migrazioni`, `ramo_sviluppo`, `ramo_produzione`).
+## La PR di release
 
-Con `chiudi_issue: produzione` (`docs/configurazione.md`) anche le issue della catena restano
-aperte fino al rilascio: insieme a questi workflow, ogni issue si chiude quando va in
-produzione.
+`release/x.y.z` verso master si aggiorna da sola a ogni push in develop, **senza verifica**: è
+un'anteprima di cosa uscirebbe, con le note dai commit. In cima: le migrazioni distruttive,
+le issue `in-develop` (con un commento senza risposta) e, se lo staging è acceso e `config.yml`
+ha `staging_url`, gli indirizzi dello staging. Il numero: `feat` minor, `fix` patch, `!` o
+`BREAKING CHANGE` major. Non si apre se master e develop hanno gli stessi file.
+
+## Approvazione
+
+Per il proprietario il rilascio è **approvare la PR** (di release o di hotfix), non premere
+"Merge".
+
+1. L'approvazione del proprietario (stato `approved`, PR dello stesso repository, base master,
+   ramo `release/*` o `hotfix/*`) lancia la verifica sul ramo, con le immagini
+   (`scripts/rilascio/approvazione.sh`). Le approvazioni di altri, o su altri rami, si ignorano.
+2. La verifica controlla il commit esatto della PR e dà il check `verifica / verifica`. Se il
+   progetto ha `build.sh`, costruisce le immagini e le pubblica nel registry con il tag
+   `sha-<commit>`.
+3. Verde: `unione` unisce in master con un **merge commit**, solo se il proprietario ha
+   approvato **l'ultimo commit** della PR e master è antenato della sua testa (altrimenti lo
+   scrive sulla PR: va riportato prima). Rossa: arriva la segnalazione e master resta com'è.
+   Un commit nuovo sulla PR annulla l'approvazione: va rifatta.
+
+Il merge commit non è negoziabile: con uno squash i commit di develop non risultano in master
+e la release successiva li ritroverebbe tutti. Per questo le regole di master ammettono solo il
+merge (`docs/esempi/ruleset-master.json`). L'unione dell'App dopo l'approvazione rispetta già
+la regola "revisione del proprietario": all'App non serve il permesso di saltarla. Se uno
+squash capita lo stesso, `tag-master` lo segnala e si rimedia con una PR da develop verso
+master unita con merge commit.
+
+## Tag e riporto
+
+Il push in master (il merge dell'App) fa partire `tag-master.sh` con l'App: tag `x.y.z`
+(gli hotfix della catena prendono la patch successiva), issue citate nei commit della versione
+chiuse e senza `in-develop`, PR master verso develop con merge automatico (il riporto dopo una
+release non ha file da verificare; dopo un hotfix sì), ramo cancellato. Il push del tag fatto
+dall'App fa partire la produzione. Con `chiudi_issue: produzione` anche le issue della catena
+restano aperte fino a qui.
+
+## Produzione
+
+Sul tag `x.y.z`, che deve stare su master:
+
+1. **Immagini**. Quelle della verifica della release (`sha-<testa della release>`, il secondo
+   genitore del merge) si riusano: la catena aggiunge il tag `x.y.z` senza ricostruirle
+   (`docker buildx imagetools create`). Se non ci sono (la verifica non le aveva, o è un
+   avvio a mano) le costruisce dal commit del tag.
+2. **Deploy**. `deploy.sh produzione x.y.z`, con `IMMAGINI` (righe `<servizio> <riferimento nel
+   registry>`), sull'environment `produzione` e sul runner di deploy (`docs/runner.md`).
+   Senza `.catena/deploy.sh` non si mette online niente.
+
+Registry: `ghcr.io/<owner>/<repo>/<servizio>`, minuscolo, tag `sha-<commit completo>` e, in
+produzione, `<versione>`. Accanto a ogni gruppo di immagini la catena pubblica
+`catena-indice:<tag>`, un'immagine vuota con l'elenco dei servizi: serve a ritrovarli.
+
+## Staging
+
+A ogni push in develop, se lo staging è acceso (`staging: si` in `config.yml` o variabile del
+repository `CATENA_STAGING`, che vale al suo posto) e il progetto ha `deploy.sh`:
+
+- develop ha commit che master non ha (merge esclusi) e il push non tocca solo documentazione
+  e `.github/`: `build.sh`, pubblicazione (`sha-<commit>`), `deploy.sh staging sha-<commit>`;
+- develop non ha niente in più di master: `deploy.sh spegni staging`.
+
+Più push ravvicinati: parte solo l'ultimo. `staging-accendi` e `staging-spegni` a mano
+(workflow `Rilascio`, solo da develop) lo accendono o lo spengono a prescindere
+dall'interruttore.
+
+## Hotfix
+
+Come la release, con una PR da `hotfix/*` verso master: verifica sulla PR, approvazione (che
+lancia la verifica con le immagini), unione dell'App, tag, produzione, riporto in develop con la
+sua verifica. Un hotfix della catena lo apre la chiusura; la PR la unisce l'App, sempre dopo
+l'approvazione.
+
+## Sicurezza dei job
+
+| Job | Esegue codice del progetto | Token e segreti |
+|---|---|---|
+| `build.sh` | sì | nessun token che scrive, nessun segreto |
+| pubblicazione, tag delle immagini | no | `packages: write` |
+| `deploy.sh` | sì, ma solo da develop o da un tag su master | l'environment `staging` o `produzione`, con le sue chiavi; non costruisce |
+| release, tag, unione | no | l'App |
 
 ## Passaggio di un progetto
 
-1. La catena con questi workflow è in `v2`.
-2. PR nel progetto: `release.yml` e `tag-master.yml` sostituiti dai wrapper (stessi nomi:
-   `workflow_run` di `Release` aspetta `Tag master`); il vecchio workflow di chiusura delle issue, se c'è, sostituito da
-   `in-develop.yml`; `.catena.yml` con `migrazioni` e `chiudi_issue: produzione`.
-3. Si tolgono gli script di `.github/scripts/` che nessun workflow usa più
-   (`migrazioni-distruttive.sh`, `test-indeboliti.sh` dopo la CI condivisa). `progetto.sh` e
-   `.github/progetto.yml` restano finché li usano rilascio, staging e anteprime.
-4. Nessun ruleset cambia: questi workflow non danno check obbligatori.
+`prompt/4-passa-a-v3.md`. Nei ruleset: un solo check, `verifica / verifica`, e in master
+solo merge commit.

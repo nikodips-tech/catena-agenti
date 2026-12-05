@@ -112,7 +112,7 @@
       <h2>Legenda</h2>
       <div class="legenda">
         <span class="sw" style="border-color:var(--ai);background:var(--ai-bg)"></span><span>agente Claude: consuma token del piano</span>
-        <span class="sw" style="border-color:var(--sc);background:var(--sc-bg)"></span><span>script o CI: nessun token</span>
+        <span class="sw" style="border-color:var(--sc);background:var(--sc-bg)"></span><span>script o verifica: nessun token</span>
         <span class="sw" style="border-color:var(--um);background:var(--um-bg)"></span><span>tu: nessun runner acceso mentre si aspetta</span>
       </div>
       <p class="note">Ogni job gira su un runner effimero, creato per quel job e poi distrutto. Un agente sono due job: <code>agente</code> (Claude, senza token di piattaforma) ed <code>esito</code> (script che scrivono sull'issue). I controlli del developer girano alla fine del suo job <code>agente</code>, dopo Claude, e non consumano token. Clicca un riquadro per la sua descrizione.</p>
@@ -134,7 +134,7 @@ const NODI = {
   rev:     { x: C, y: 525, t: 'Revisore',              s: 'Claude opus',           k: 'ai' },
   ed:      { x: C, y: 612, t: 'Editor',                s: 'Claude haiku · docs',   k: 'ai' },
   chius:   { x: C, y: 692, t: 'Chiusura: PR',          s: 'script · App',          k: 'sc' },
-  ci:      { x: C, y: 778, t: 'CI del progetto',       s: 'script · in parallelo', k: 'sc' },
+  ci:      { x: C, y: 778, t: 'Verifica del progetto', s: 'script · un solo job', k: 'sc' },
   unione:  { x: C, y: 868, t: 'Unione in develop',     s: 'script · App',          k: 'sc' },
   rilascio:{ x: C, y: 962, t: 'Rilascio in master',    s: 'tu, quando vuoi',       k: 'um' },
   retro:   { x: R, y: 868, t: 'Retrospettiva',         s: 'Claude opus · se serve', k: 'ai', w: 190 },
@@ -148,16 +148,16 @@ const INFO = {
   tl: 'Legge requisiti e codice. Se manca qualcosa o c\'è una scelta di prodotto, chiede a te. Altrimenti scrive la specifica e i sotto-task. Risponde alle domande del developer e decide nelle escalation.',
   umano: 'Una domanda in parole non tecniche, per chi ha chiesto la funzione: comportamento, testi, casi limite. Il "come" resta del team leader.',
   dev: 'Sviluppa il sotto-task in TDD. È libero: può cambiare codice, test, manifest e dipendenze. Il lock lo scrive l\'installazione. Non ha git né token. Se la specifica non regge, chiede al team leader (al massimo 2 volte per sotto-task).',
-  esdev: 'Alla fine del job del developer, dopo Claude: formattazione e gli stessi controlli della CI. Se sono verdi c\'è un commit e il sotto-task si chiude; se sono rossi c\'è un commento nel sotto-task e il turno torna al developer; al secondo rosso c\'è l\'escalation.',
+  esdev: 'Alla fine del job del developer, dopo Claude: formattazione dei file toccati (i controlli mirati li ha lanciati il developer, la suite completa la fa la verifica). Se c\'è lavoro c\'è un commit e il sotto-task si chiude; se non ha toccato file, o l\'aggiornamento delle dipendenze è rosso, il turno torna al developer; al secondo fallimento c\'è l\'escalation.',
   rev: 'Confronta il ramo con la specifica. Controlla i test modificati o tolti, se i pacchetti nuovi servono davvero e se ci sono regressioni non richieste. Approva, oppure aggiunge sotto-task di correzione (al massimo 2 giri, poi approva con riserve).',
   ed: 'Aggiorna solo la documentazione. Quello che tocca fuori da docs si scarta.',
-  chius: 'Apre la PR verso develop con l\'App, così la CI parte da sola. I task si uniscono da soli quando la CI è verde.',
-  ci: 'La CI del progetto: lint, tipi, test e build, un runner per controllo. Se è rossa, il developer fa una riparazione, una volta sola.',
-  unione: 'Con la CI verde: squash in develop, ramo cancellato, issue chiusa, staging. Poi la coda avvia la prossima issue con auto.',
+  chius: 'Apre la PR verso develop con l\'App, così la verifica parte da sola. I task si uniscono da soli quando la verifica è verde e develop non è andato avanti.',
+  ci: 'La verifica del progetto: un solo job, con installazione, lint, tipi e test nel container. Se è rossa, il developer fa una riparazione, una volta sola.',
+  unione: 'Con la verifica verde sul develop di adesso: squash in develop, ramo cancellato, issue chiusa. Se develop è andato avanti, il ramo si aggiorna e la verifica riparte. Poi la coda avvia la prossima issue con auto.',
   rilascio: 'Unisci tu develop in master. Il rilascio gira sull\'unico runner che entra nel server.',
   retro: 'Solo se nel giro ci sono stati escalation, tentativi falliti, riserve o domande. Legge la storia dell\'issue e scrive per te i consigli, con le istruzioni per approvarli. I consigli per la catena restano nel commento, e li porti tu.',
   umano2: 'Per approvare metti <b>retrospective-approved</b>; per scartare togli l\'etichetta o chiudi. Se non fai niente non succede niente.',
-  applica: 'Applica solo i consigli approvati. Può toccare CLAUDE.md, .claude/, .catena.yml e le regole del progetto, mai .github/. La sua PR non si unisce da sola: la unisci tu.',
+  applica: 'Applica solo i consigli approvati. Può toccare CLAUDE.md, .claude/, .catena/config.yml e le regole del progetto, mai .github/. La sua PR non si unisce da sola: la unisci tu.',
 };
 // [da, a, etichetta, nuovo, curva: x di controllo o percorso]
 const ARCHI = [
@@ -238,7 +238,7 @@ const gettone = el('circle', { r: 8, fill: '#1d2330', opacity: 0 });
 const S = nome => ({ nome, k: 'script' });
 const A = (nome, modello) => ({ nome, k: 'ai', modello });
 const agente = (ruolo, modello) => [A('agente: ' + ruolo, modello), S('esito')];
-const CI = [S('ci / lint'), S('ci / tipi'), S('ci / test'), S('ci / build')];
+const CI = [S('verifica / verifica')];
 const NUOVE = new Set();
 
 const P = {
@@ -246,12 +246,12 @@ const P = {
   avvio: { n: 'avvio', e: 'prop>avvio', et: ['task', 'auto'], j: [S('avvio')], t: '<b>Avvio</b>: controlla che l\'issue sia tua e che non ce ne sia un\'altra in corso, poi dà il turno al team leader.' },
   tl: { n: 'tl', e: 'avvio>tl', et: ['task', 'turn-team-leader'], j: agente('team leader', 'opus'), t: '<b>Team leader</b>: legge requisiti e codice, scrive la specifica e i sotto-task. Dei due job, solo <i>agente</i> consuma token.' },
   dev: { n: 'dev', e: 'tl>dev', et: ['task', 'turn-developer'], j: agente('developer', 'sonnet'), t: '<b>Developer</b>: sviluppa il sotto-task in TDD. È libero: codice, test, manifest, dipendenze. Il lock lo scrive l\'installazione. Non ha git né token.' },
-  verde: { n: 'esdev', e: 'dev>esdev', et: ['task', 'turn-developer'], t: '<b>Controlli verdi</b>: girano nello stesso runner, dopo Claude, quindi nessun job nuovo e nessun token. Commit, sotto-task chiuso.' },
+  verde: { n: 'esdev', e: 'dev>esdev', et: ['task', 'turn-developer'], t: '<b>Fatto</b>: la formattazione gira nello stesso runner, dopo Claude, quindi nessun job nuovo e nessun token. Commit, sotto-task chiuso.' },
   rev: { n: 'rev', e: 'esdev>rev', et: ['task', 'turn-reviewer'], j: agente('revisore', 'opus'), t: '<b>Revisore</b>: confronta il ramo con la specifica. Controlla test toccati, dipendenze nuove e regressioni. Approvata.' },
   ed: { n: 'ed', e: 'rev>ed', et: ['task', 'turn-editor'], j: agente('editor', 'haiku'), t: '<b>Editor</b>: aggiorna la documentazione, con il modello più economico.' },
-  chius: { n: 'chius', e: 'ed>chius', et: ['task', 'turn-ci'], j: [S('chiusura')], t: '<b>Chiusura</b>: la PR verso develop la apre l\'App, così la CI parte da sola.' },
-  ci: { n: 'ci', e: 'chius>ci', et: ['task', 'turn-ci'], j: CI, t: '<b>CI</b>: un runner per controllo, in parallelo. Nessun token.' },
-  unione: { n: 'unione', e: 'ci>unione', et: ['task'], j: [S('unione')], t: '<b>Unione</b>: squash in develop, ramo cancellato, issue chiusa, staging. Poi la coda avvia la prossima issue con auto.' },
+  chius: { n: 'chius', e: 'ed>chius', et: ['task', 'turn-ci'], j: [S('chiusura')], t: '<b>Chiusura</b>: la PR verso develop la apre l\'App, così la verifica parte da sola.' },
+  ci: { n: 'ci', e: 'chius>ci', et: ['task', 'turn-ci'], j: CI, t: '<b>Verifica</b>: un solo job, nessun token che scrive.' },
+  unione: { n: 'unione', e: 'ci>unione', et: ['task'], j: [S('unione')], t: '<b>Unione</b>: se develop è fermo sul commit verificato, squash, ramo cancellato, issue chiusa. Poi la coda avvia la prossima issue con auto.' },
 };
 const coda = [P.rev, P.ed, P.chius, P.ci, P.unione];
 
@@ -287,19 +287,19 @@ const SCENARI = [
     { ...P.rev, t: '<b>Seconda revisione</b>: approvata. Al massimo 2 giri di correzione, poi approvazione con riserve, che restano scritte nella PR.' },
     P.ed, P.chius, P.ci, P.unione] },
 
-  { nome: 'CI rossa', passi: [P.issue, P.avvio, P.tl, P.dev, P.verde, P.rev, P.ed, P.chius,
-    { ...P.ci, t: '<b>CI rossa</b>: per esempio la build, che il developer non lancia.' },
-    { n: 'dev', e: 'ci>dev', et: ['task', 'turn-developer'], j: agente('developer', 'sonnet'), t: '<b>Riparazione</b>: il developer riceve i job falliti e le ultime righe dei log. Una volta sola; se la CI resta rossa, turn-human.' },
-    { ...P.verde, t: '<b>Controlli verdi</b>: commit sul ramo; si torna direttamente alla chiusura, senza un\'altra revisione.' },
-    { ...P.chius, e: null, t: '<b>Chiusura</b>: la PR c\'è già. Un commit vuoto dell\'App fa ripartire la CI.' },
+  { nome: 'Verifica rossa', passi: [P.issue, P.avvio, P.tl, P.dev, P.verde, P.rev, P.ed, P.chius,
+    { ...P.ci, t: '<b>Verifica rossa</b>: per esempio un test che il developer non ha lanciato.' },
+    { n: 'dev', e: 'ci>dev', et: ['task', 'turn-developer'], j: agente('developer', 'sonnet'), t: '<b>Riparazione</b>: il developer riceve i job falliti e le ultime righe dei log. Una volta sola; se la verifica resta rossa, turn-human.' },
+    { ...P.verde, t: '<b>Fatto</b>: commit sul ramo; si torna direttamente alla chiusura, senza un\'altra revisione.' },
+    { ...P.chius, e: null, t: '<b>Chiusura</b>: la PR c\'è già. Un commit vuoto dell\'App fa ripartire la verifica.' },
     { ...P.ci, e: null }, P.unione] },
 
   { nome: 'Retrospettiva', passi: [
-    { n: 'unione', et: ['task'], t: 'Siamo alla fine di un giro <b>con problemi</b>, per esempio un\'escalation e una CI rossa. La PR è già entrata in develop.' },
+    { n: 'unione', et: ['task'], t: 'Siamo alla fine di un giro <b>con problemi</b>, per esempio un\'escalation e una verifica rossa. La PR è già entrata in develop.' },
     { n: 'retro', e: 'unione>retro', et: ['task'], j: agente('retrospettiva', 'opus'), t: '<b>Retrospettiva</b>: legge la storia dell\'issue e scrive un commento per te: cosa è andato storto, quali regole cambiare, come approvarle. I consigli per la catena restano nel commento.' },
     { n: 'umano2', e: 'retro>umano2', et: ['task', 'retrospective'], t: '<b>Tocca a te</b>: per approvare metti <b>retrospective-approved</b>; per scartare togli l\'etichetta. Se non fai niente non succede niente.' },
-    { n: 'applica', e: 'umano2>applica', et: ['task', 'retrospective-approved'], j: agente('applica consigli', 'sonnet'), t: '<b>Applica</b> solo i consigli approvati: CLAUDE.md, .claude/, .catena.yml e regole del progetto. <b>Mai .github/</b>.' },
-    { n: 'ci', e: 'applica>ci', et: ['task'], j: CI, t: 'La sua PR verso develop passa dalla CI ma <b>non si unisce da sola</b>.' },
+    { n: 'applica', e: 'umano2>applica', et: ['task', 'retrospective-approved'], j: agente('applica consigli', 'sonnet'), t: '<b>Applica</b> solo i consigli approvati: CLAUDE.md, .claude/, .catena/config.yml e regole del progetto. <b>Mai .github/</b>.' },
+    { n: 'ci', e: 'applica>ci', et: ['task'], j: CI, t: 'La sua PR verso develop passa dalla verifica ma <b>non si unisce da sola</b>.' },
     { n: 'unione', e: 'ci>unione', et: [], t: 'La unisci tu, dopo averla letta.' }] },
 
   { nome: 'Guardiano', passi: [P.issue, P.avvio, P.tl,

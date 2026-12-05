@@ -7,7 +7,7 @@ nel prompt che ti ha chiamato: lì stanno i documenti da leggere (`docs/`, `mode
 - **Git e GitHub li fai tu**: rami, commit, PR, merge, cancellazione dei rami, etichette,
   variabili, ruleset. L'utente non lancia comandi. Ciò che richiede le sue mani (segreti,
   installazione della App) glielo chiedi con un elenco preciso e ti fermi.
-- **Mai in master.** Non unire niente in master, neanche la PR di release.
+- **Mai in master.** Non unire niente in master e non approvare la PR di release: è il via al rilascio e lo dà il proprietario.
 - **Niente verifiche dell'interfaccia**: niente Playwright, browser, screenshot, e2e.
 - **Niente test in locale**: bastano i controlli delle PR su GitHub.
 - **Risparmio di token**: non esplorare il codice dell'app. Leggi solo i file che servono al
@@ -32,7 +32,7 @@ Fermati, scrivi il motivo e cosa servirebbe, senza improvvisare, se:
 
 1. `git status` non è pulito all'inizio.
 2. Il repo non ha i rami `develop` e `master` (o equivalenti chiari: in tal caso proponi i
-   valori per `ramo_sviluppo` e `ramo_produzione` di `.catena.yml` e aspetta).
+   valori per `ramo_sviluppo` e `ramo_produzione` di `.catena/config.yml` e aspetta).
 3. Il progetto non ha nessun framework di test unitari: introdurlo è una decisione dell'utente.
 4. Manca un prerequisito che richiede le mani dell'utente (`docs/permessi.md`, «Cosa serve in
    ogni repository»).
@@ -43,11 +43,11 @@ Fermati, scrivi il motivo e cosa servirebbe, senza improvvisare, se:
 
 - Cosa hai cancellato e cosa hai tenuto tra i casi dubbi.
 - Controlli obbligatori finali di develop e master.
-- I comandi di `.catena.yml` (lint, tipi, test, test con database) e il container.
+- Il contenuto di `.catena/controlli.sh` (comandi di lint, tipi, test, test con database) e il container.
 - Controlli propri del progetto: quelli della CI che non sono tra quelli della catena (lint,
   tipi, test, test con database, build, migrazioni distruttive, test indeboliti), con cosa
   fanno e se andrebbero generalizzati. Solo una proposta da discutere con l'utente: non
-  aggiungerli a `.catena.yml`.
+  aggiungerli a `.catena/controlli.sh`.
 - Stato dello staging (acceso e verde, rosso con errore, assente).
 - Adattamenti fatti rispetto al modello.
 - Cose strane trovate e non toccate (documentazione vecchia, commenti).

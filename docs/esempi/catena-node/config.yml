@@ -1,0 +1,22 @@
+# .catena/config.yml per un progetto Node (Nuxt/Vue + Vitest + ESLint + Prettier) con l'app in
+# app/, controlli nel container node:22-alpine. I comandi stanno in controlli.sh.
+
+ramo_sviluppo: develop
+ramo_produzione: master
+prefisso_task: feat
+prefisso_hotfix: fix
+
+container: node:22-alpine
+container_rete: host
+cache: app/.cache/npm
+cache_chiave: app/package-lock.json
+container_opzioni: -e npm_config_cache=/lavoro/app/.cache/npm
+
+file_test: \.(test|spec)\.[^/]+$
+file_e2e: (^|/)(e2e|e2e-screenshots)/|playwright\.config|\.e2e\.
+docs: ^docs/|^README\.md$
+framework_test: Vitest
+
+# Staging (serve .catena/deploy.sh)
+# staging: si
+# staging_url: https://staging.esempio.it

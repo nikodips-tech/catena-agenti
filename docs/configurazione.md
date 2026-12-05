@@ -1,86 +1,110 @@
-# `.catena.yml`: la configurazione di un progetto
+# `.catena/`: la configurazione di un progetto
 
-Un file piatto nella radice del repo, una chiave per riga (`chiave: valore`), senza liste
-annidate: lo leggono script di shell senza `yq`. I commenti con `#` dopo uno spazio vanno
-bene. Lo cambia solo il proprietario (è un file protetto per gli agenti). Esempi completi in
-`docs/esempi/catena-node.yml` e `docs/esempi/catena-php.yml`.
+La cartella `.catena/` nella radice del repo dice alla catena *come* si fanno le cose del
+progetto. Lo cambia solo il proprietario: è tra i file protetti per gli agenti (come `.github/`).
+Esempi completi in `docs/esempi/catena-node/` e `docs/esempi/catena-php/`.
 
-## Rami e piattaforma
+| File | Obbligatorio | A cosa serve |
+|---|---|---|
+| `config.yml` | sì | impostazioni: rami, container, cache, regex, modelli |
+| `controlli.sh` | sì | i controlli del progetto, nel container |
+| `build.sh` | no | costruisce le immagini (senza: niente immagini) |
+| `deploy.sh` | no | mette online una versione (senza: niente staging né produzione) |
+
+## Contratto degli script
+
+**`controlli.sh [verbo]`**: la catena lo lancia nel `container` di `config.yml`, con il
+repository intero montato in `/lavoro` (cwd `/lavoro`), come `sh .catena/controlli.sh <verbo>`.
+Lo stesso script serve alla verifica, al developer e alla raccolta.
+
+| Verbo | Cosa fa |
+|---|---|
+| `installa` | installa le dipendenze |
+| `aggiorna` | dopo un cambio di manifest: aggiorna le dipendenze e riallinea il lock (con la rete) |
+| `formatta` | sistema la formattazione di tutto il repository |
+| `lint`, `tipi`, `test` | solo quella parte, sempre completa |
+| nessuno | tutti i controlli |
+
+Un verbo che il progetto non gestisce esce 0. Con più app o più linguaggi lo script è il posto
+dove si decide cosa lanciare. Il test con un database lo avvia la catena, se `servizi` è
+configurato (sotto).
+
+**`build.sh`**: gira sul runner, in locale, **senza** token che scrivono né segreti. Costruisce
+le immagini e scrive su stdout una riga `<servizio> <immagine locale>` per ognuna; il resto
+dell'output va su stderr. Niente push: lo fa la catena.
+
+**`deploy.sh <staging|produzione> <versione>`** e **`deploy.sh spegni staging`**: gira sul
+runner di deploy (`docs/runner.md`), nell'environment `staging` o `produzione`, solo da
+develop o da un tag su master. Le immagini da usare sono nella variabile `IMMAGINI`, righe
+`<servizio> <riferimento nel registry>`. Non costruisce.
+
+`.catena/` è protetta: nessun agente tocca gli script. Con `applica` si può cambiare solo
+`config.yml`.
+
+## `config.yml`: formato
+
+Un file piatto, una chiave per riga (`chiave: valore`), senza liste annidate: lo leggono script
+di shell senza `yq`. I commenti con `#` dopo uno spazio vanno bene.
+
+### Rami e piattaforma
 
 | Chiave | Predefinito | Significato |
 |---|---|---|
 | `ramo_sviluppo` | `develop` | base dei `task`, ramo predefinito |
 | `ramo_produzione` | `master` | base degli `hotfix` |
-| `workflow_catena` | `catena.yml` | il file del wrapper, per `workflow_dispatch` |
-| `ci_nome` | `CI` | il `name:` del workflow della CI (lo aspetta `workflow_run`) |
 | `prefisso_task` / `prefisso_hotfix` | `feat` / `fix` | prefisso del commit squash per il release |
-| `chiudi_issue` | `unione` | `unione`: l'issue si chiude quando la PR entra nella base. `produzione`: entrata in develop resta aperta con `in-develop` (PR e squash con `Refs #n`, non `Closes`) e la chiude il rilascio del progetto; l'avvio la rifiuta |
+| `chiudi_issue` | `unione` | `unione`: l'issue si chiude quando la PR entra nella base. `produzione`: entrata in develop resta aperta con `in-develop` (PR e squash con `Refs #n`, non `Closes`) e la chiude il rilascio; l'avvio la rifiuta |
 
-## Comandi dei controlli
+### Container e controlli
 
-Girano nella `cartella`, dentro il `container` se c'è (montata in `/lavoro`), altrimenti sul
-runner. Devono essere **gli stessi della CI**.
-
-| Chiave | Esempio | Note |
+| Chiave | Esempio | Significato |
 |---|---|---|
-| `cartella` | `app` | dove stanno package.json, composer.json…; `.` per la radice |
-| `container` | `node:22-alpine` | immagine; vuoto = direttamente sul runner. Su ghcr.io anche privata (`docs/ci.md`) |
-| `container_rete` | `host` | rete di `docker run` (serve per i test con database) |
+| `container` | `node:22-alpine` | **obbligatoria** (il preflight la controlla): l'immagine in cui girano i controlli. Anche su ghcr.io privato (`docs/verifica.md`) |
+| `container_rete` | `host` | rete di `docker run` |
 | `container_opzioni` | `-e TZ=Europe/Rome` | altre opzioni di `docker run` |
-| `installa` | `npm ci --no-audit --no-fund --silent` | installa le dipendenze, prima di Claude |
-| `installato_se` | `node_modules` | percorso (dalla cartella) che, se esiste, evita di rifare `installa` |
-| `aggiorna` | `npm install --no-audit --no-fund` | aggiorna le dipendenze dopo un cambio di manifest (il developer lo lancia con `controlli.sh aggiorna`; la raccolta lo rilancia se manifest o lock sono cambiati). Gira nel `container`, con la rete, sempre (senza `installato_se`). Vuoto = si usa `installa` per il comando, ma la raccolta non lo rilancia da sola |
+| `servizi` | `docker-compose.ci.yaml` | file compose avviato sul runner prima dei controlli (`up -d --wait`) e spento dopo (`down -v`): per i test con un database. Vuoto = niente |
+| `cache` | `.cache/npm .cache/cargo` | cartelle (dalla radice, ignorate da git) da tenere in cache; vuoto = niente cache (`docs/verifica.md`) |
+| `cache_chiave` | `package-lock.json` | file il cui cambio rifà la cache |
 | `file_dipendenze` | `(^\|/)package\.json$` | i manifest (regex) che il revisore vede in `manifest.diff`. Predefinito: package.json, composer.json, requirements*.txt, pyproject.toml, Cargo.toml, go.mod, Gemfile |
-| `cache` | `.cache/npm .cache/cargo` | cartelle (dalla cartella, ignorate da git) da tenere in cache tra un giro e l'altro; vuoto = niente cache (`docs/ci.md`) |
-| `cache_chiave` | `package-lock.json Cargo.lock` | file (dalla cartella) il cui cambio rifà la cache |
-| `lint` | `npm run -s lint -- --quiet && npm run -s format:check` | solo errori |
-| `tipi` | `npm run -s typecheck` | vuoto se il progetto non ha tipi |
-| `test` | `npm test -s -- --reporter=dot` | reporter che mostra solo i fallimenti |
-| `test_db` | `npm run -s test:db` | vuoto se la CI non li esegue |
-| `db_avvia` | `docker compose -f docker-compose.ci.yaml up -d --wait db` | sul runner, prima di `test_db` |
-| `db_ferma` | `docker compose -f docker-compose.ci.yaml down -v` | dopo |
-| `formatta` | `npx prettier --write {file}` | `{file}` = i file cambiati, relativi alla cartella |
-| `formatta_file` | `\.(js|ts|vue|json|css|md)$` | quali file passano al formattatore |
-| `formatta_codice` | `npx eslint --fix {file}` | fix automatici del linter |
-| `formatta_codice_file` | `\.(js|ts|vue)$` | quali file passano al linter |
-| `filtro_errori` | `error|fail|✖` | regex delle righe da mostrare quando un controllo fallisce |
+| `filtro_errori` | `error\|fail\|✖` | regex delle righe da mostrare quando un controllo fallisce |
+| `migrazioni` | `app/server/db/migrations` | cartella delle migrazioni SQL, per le istruzioni distruttive; vuoto se non ce ne sono |
 
-## Riconoscimento dei file
+### Riconoscimento dei file
 
 | Chiave | Predefinito | Significato |
 |---|---|---|
-| `file_test` | `\.(test|spec)\.[^/]+$` | regex (PCRE) dei file di test, sul percorso dalla radice |
-| `file_e2e` | `(^|/)(e2e|e2e-screenshots)/|playwright\.config|\.e2e\.` | file e2e: nessun agente li tocca |
+| `file_test` | `\.(test\|spec)\.[^/]+$` | regex (PCRE) dei file di test, sul percorso dalla radice |
+| `file_e2e` | `(^\|/)(e2e\|e2e-screenshots)/\|playwright\.config\|\.e2e\.` | file e2e: nessun agente li tocca |
 | `file_protetti` | vuoto | regex aggiuntiva di file che nessun agente può cambiare |
-| `docs` | `^docs/|^README\.md$` | regex dei file che l'editor può toccare |
+| `docs` | `^docs/\|^README\.md$` | regex dei file che l'editor può toccare; una PR che cambia solo questi (e `.github/`) non ha verifica |
 | `framework_test` | vuoto | nome per i prompt (`Vitest`, `PHPUnit`, `pytest`…) |
 
-## Agenti
+### Agenti
 
 | Chiave | Predefinito | Significato |
 |---|---|---|
 | `modello_team_leader`, `modello_developer`, `modello_revisore`, `modello_editor` | vedi specifica | modello per ruolo |
 | `turni_<ruolo>` | vedi specifica | turni massimi per ruolo |
 | `guardiano_minuti` | `90` | fermo oltre il quale il guardiano riparte |
-| `retrospettiva` | `si` | `si` (predefinito) o `no`: dopo un giro con problemi la catena propone consigli per il progetto e per la catena (`## Retrospettiva`); quelli per il progetto si applicano solo se il proprietario mette `retrospective-approved` |
+| `retrospettiva` | `si` | `si` o `no`: dopo un giro con problemi la catena propone consigli per il progetto e per la catena (`## Retrospettiva`); quelli per il progetto si applicano solo se il proprietario mette `retrospective-approved` |
 
-## CI (docs/ci.md)
+### Staging (serve `.catena/deploy.sh`)
 
-| Chiave | Esempio | Significato |
+| Chiave | Predefinito | Significato |
 |---|---|---|
-| `dockerfile` | `app/Dockerfile` | l'immagine che la CI deve saper costruire (check `build <cartella>`); vuoto se il progetto non ha immagini |
-| `immagini` | `app=app/Dockerfile worker=worker/Dockerfile` | più immagini, `<servizio>=<dockerfile>`; se c'è vale al posto di `dockerfile` |
-| `migrazioni` | `app/server/db/migrations` | cartella delle migrazioni SQL, per le istruzioni distruttive; vuoto se non ce ne sono |
+| `staging` | `no` | `si` o `no`: lo staging a ogni push in develop. La variabile del repository `CATENA_STAGING`, se c'è, vale al suo posto |
+| `staging_url` | vuoto | indirizzi dello staging, separati da spazio: la catena li mette nella PR di release mentre lo staging è acceso |
 
-lint, tipi, test e test con database usano i comandi di «Comandi dei controlli».
+## Chiavi tolte dalla v2
 
-## Staging
+| Chiave v2 | Dove va ora |
+|---|---|
+| `installa`, `installato_se`, `aggiorna`, `lint`, `tipi`, `test`, `test_db` | `controlli.sh` (verbi `installa`, `aggiorna`, `lint`, `tipi`, `test`) |
+| `db_avvia`, `db_ferma` | `servizi` (file compose) |
+| `formatta`, `formatta_file`, `formatta_codice`, `formatta_codice_file` | `controlli.sh formatta` |
+| `cartella` | il repository intero è montato in `/lavoro`: `controlli.sh` entra dove serve |
+| `dockerfile`, `immagini` | `build.sh` |
+| `staging_variabile`, `staging_valore`, `staging_workflow`, `staging_avvio` | `staging`, `deploy.sh`, `rilascio.yml` della catena |
+| `ci_nome`, `workflow_catena` | nomi fissi dei workflow: `Sviluppo`, `Verifica`, `Rilascio` |
 
-| Chiave | Esempio | Significato |
-|---|---|---|
-| `staging_variabile` | `STAGING_AUTOMATICO` | variabile del repo che accende lo staging a ogni push su develop |
-| `staging_valore` | `si` | il valore che significa "acceso" |
-| `staging_workflow` | `staging.yml` | se la variabile non è accesa, l'unione lancia questo workflow |
-| `staging_avvio` | `-f azione=accendi` | argomenti per quel lancio |
-
-Senza `staging_variabile` il commento finale dice solo "Unita in develop".
+I percorsi di `cache` sono ora relativi alla radice del repository (prima alla `cartella`).

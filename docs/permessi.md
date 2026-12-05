@@ -4,12 +4,12 @@
 
 | Chi | Deve poter | Non deve poter |
 |---|---|---|
-| **Claude** (job agente) | leggere il checkout, scrivere file nel checkout, eseguire `controlli.sh`; il developer anche `rimuovi.sh` (cancella file normali del repo, mai protetti o e2e) | leggere issue, usare git/gh/rete, vedere token o segreti |
+| **Claude** (job agente) | leggere il checkout, scrivere file nel checkout, eseguire i comandi del progetto nel container (`esegui.sh`) e `controlli.sh`; il developer anche `rimuovi.sh` (cancella file normali del repo, mai protetti o e2e) | leggere issue, usare git/gh/rete, vedere token o segreti |
 | **Script di esito** | leggere e scrivere issue, etichette, commenti; push sui rami `issue-*`; avviare il passo dopo | push su `develop`/`master`; unire PR |
-| **Identità "App"** | aprire PR, push che fanno partire la CI, unire PR in `develop` | leggere o scrivere issue (non serve e così non lo fa nessuno per sbaglio) |
-| **Proprietario** | mettere `auto` e `retrospective-approved`, rispondere alle domande, unire in `master`, cambiare `.github/`, `CLAUDE.md`, `.claude/` | — |
+| **Identità "App"** | aprire PR, push che fanno partire la verifica, unire PR in `develop` e, dopo l'approvazione del proprietario, in `master` | leggere o scrivere issue (non serve e così non lo fa nessuno per sbaglio) |
+| **Proprietario** | mettere `auto` e `retrospective-approved`, rispondere alle domande, approvare le PR di release e di hotfix (è il suo OK al rilascio), cambiare `.github/`, `.catena/`, `CLAUDE.md`, `.claude/` | — |
 
-Le dipendenze le cambia il developer, che non ha la rete: `aggiorna` (`controlli.sh aggiorna`)
+Le dipendenze le cambia il developer, che non ha la rete: `controlli.sh aggiorna`
 gira nel container dei controlli, con la rete, e scarica i pacchetti e riallinea il lock; la
 raccolta lo rilancia se manifest o lock sono cambiati. Esegue anche gli script di installazione
 dei pacchetti nuovi, prima della revisione, nel container che vede solo la cartella del progetto
@@ -17,14 +17,14 @@ e nessuna variabile del job. Claude stesso non ha rete. Dove il progetto lo perm
 `aggiorna` con `--ignore-scripts`. Il revisore giudica le dipendenze dal `manifest.diff`.
 
 La retrospettiva (`applica`) è l'unica eccezione ai file protetti: dopo che il proprietario ha
-messo `retrospective-approved` può modificare `CLAUDE.md`, `.claude/`, `.catena.yml`, `docs/` e
+messo `retrospective-approved` può modificare `CLAUDE.md`, `.claude/`, `.catena/config.yml`, `docs/` e
 `README.md`, mai `.github/` né i file `.env`. Lo scarto di ciò che è fuori ambito lo fanno la
 raccolta e, ricontrollando, lo script di esito. La sua pull request non si unisce da sola: la
 unisce il proprietario dopo averla letta.
 
 Perché due identità: su GitHub (e su quasi tutte le piattaforme) gli eventi causati dal token
 automatico di un job **non fanno partire altri workflow**, per evitare cicli. La PR aperta e
-il merge fatto con il token di Actions non avviano CI, release e staging. Serve una seconda
+il merge fatto con il token di Actions non avviano verifica, release e staging. Serve una seconda
 identità, l'App.
 
 ## Realizzazione su GitHub
@@ -34,8 +34,8 @@ identità, l'App.
 Lo verifica l'installazione (`prompt/installazione.md`, passo A) con l'account del
 proprietario. Il preflight della catena ricontrolla a ogni avvio ciò che il token di Actions
 può vedere: segreto di Claude, token della App, environment, configurazione, workflow della
-CI. L'auto-merge e, a seconda dei permessi, la policy dei rami li vede solo un
-amministratore.
+tre file del progetto. L'auto-merge e, a seconda dei permessi, la policy dei rami li vede solo
+un amministratore.
 
 | Cosa | Dove | Nome |
 |---|---|---|
@@ -46,8 +46,10 @@ amministratore.
 | Segreto dell'environment | nell'environment `agenti` | `AGENTI_APP_KEY` (chiave privata PEM) |
 | Workflow possono aprire PR | Settings → Actions → General | "Allow GitHub Actions to create and approve pull requests" |
 | Auto-merge | Settings → General → Pull Requests | "Allow auto-merge": lo usa il riporto di master in develop dopo un tag |
-| Configurazione | radice di `develop` | `.catena.yml` |
-| Workflow | `.github/workflows/catena.yml` | il wrapper di `modello-repo/` |
+| Runner di deploy (facoltativo) | Settings → Variables → Actions | `CATENA_RUNNER_DEPLOY` (`docs/runner.md`) |
+| Environment del deploy | Settings → Environments | `staging` e `produzione`, con le chiavi di `deploy.sh` (sotto) |
+| Configurazione | radice di `develop` | la cartella `.catena/` (`config.yml`, `controlli.sh`, e se serve `build.sh` e `deploy.sh`) |
+| Workflow | `.github/workflows/` | `sviluppo.yml`, `verifica.yml`, `rilascio.yml` di `modello-repo/`, identici in tutti i progetti (il preflight segnala se differiscono) |
 | Etichette | — | le crea il preflight (`preflight.sh etichette`) |
 | Catena privata (facoltativo) | Secrets → Actions | `CATENA_TOKEN`: PAT in lettura sul repo della catena |
 
@@ -71,26 +73,57 @@ L'installazione della App sul repository la fa il proprietario dall'interfaccia 
 ### Permessi dei job
 
 I workflow riutilizzabili ricevono i permessi del job che li chiama e possono solo ridurli:
-per questo il wrapper `catena.yml` li dichiara job per job. Dentro la catena:
+per questo i tre file del progetto li dichiarano job per job. Dentro la catena:
 
 | Job | Permessi | Token |
 |---|---|---|
 | `agente` | `contents: read`, `issues: read`, `packages: read` (il `container` su ghcr.io) | nessun `GH_TOKEN` nel passo di Claude |
 | `esito`, `avvio`, `guardiano`, `pr-chiusa` | `contents: write` (solo esito e pr-chiusa), `issues: write`, `actions: write`, `pull-requests: write` | `github.token` |
 | `chiusura`, `unione` | `issues: write`, `pull-requests: write`, environment `agenti` | `github.token` per le issue, App per PR, push e merge |
+| `verifica` | `contents: read`, `packages: read` | `github.token` in sola lettura; esegue il codice della PR, nessun segreto |
+| immagini (`build.sh`) | `contents: read` | nessun token che scrive, nessun segreto |
+| pubblicazione, tag delle immagini | `contents: read`, `packages: write` | `github.token`; non eseguono niente del progetto |
+| release, tag-master | environment `agenti` | l'App |
+| approvazione | `contents: read`, `actions: write` | `github.token` |
+| `deploy.sh` | `contents: read`, environment `staging` o `produzione` | i segreti dell'environment; non costruisce |
 
-`actions: write` serve a `gh workflow run` (il passo dopo). Il `workflow_dispatch` fatto con
-il token di Actions **funziona**: è l'eccezione alla regola degli eventi.
+`actions: write` serve a `gh workflow run` (il passo dopo, la verifica all'approvazione). Il
+`workflow_dispatch` fatto con il token di Actions **funziona**: è l'eccezione alla regola degli
+eventi.
+
+### Environment `staging` e `produzione`
+
+Le chiavi di `deploy.sh` stanno solo qui, mai nei segreti del repository: un job le riceve solo
+se passa dalle regole dell'environment. Le regole sono sui rami, non sui revisori (l'OK al
+rilascio è già l'approvazione della PR).
+
+| Environment | Deployment branch policy | Chi lo usa |
+|---|---|---|
+| `staging` | `develop` | lo staging a ogni push in develop e l'avvio a mano |
+| `produzione` | `master` **e** i tag `x.y.z` (tipo `tag`, pattern `[0-9]*.[0-9]*.[0-9]*`) | il tag creato dalla catena e la produzione a mano |
+
+```bash
+gh api -X PUT repos/<owner>/<repo>/environments/produzione \
+  -F 'deployment_branch_policy[protected_branches]=false' \
+  -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST repos/<owner>/<repo>/environments/produzione/deployment-branch-policies -f name=master -f type=branch
+gh api -X POST repos/<owner>/<repo>/environments/produzione/deployment-branch-policies -f 'name=[0-9]*.[0-9]*.[0-9]*' -f type=tag
+# staging: lo stesso, con il solo ramo develop
+```
+
+Cambiare environment e segreti è una decisione del proprietario, come i ruleset.
 
 ### Ruleset
 
 Due ruleset, `develop` e `master` (`docs/esempi/ruleset-develop.json`,
 `docs/esempi/ruleset-master.json`):
 - cancellazione e force push vietati;
-- PR obbligatoria con 0 approvazioni (su `master` anche la review del code owner);
-- controlli obbligatori: **i nomi esatti dei check** della CI condivisa (`ci / lint`,
-  `ci / tipi`, `ci / test`, `ci / build <servizio>`, `ci / migrazioni`; `ci / test-db` se
-  configurato), `docs/ci.md`. Mai e2e. Un controllo che non esiste blocca ogni PR per sempre;
+- PR obbligatoria con 0 approvazioni (su `master` anche la review del code owner: l'approvazione
+  del proprietario alla PR di release la soddisfa, e l'App unisce dopo di lei senza bypass);
+- in `master` solo merge commit (`allowed_merge_methods: ["merge"]`, `docs/rilascio.md`);
+- un solo controllo obbligatorio, **`verifica / verifica`** (`docs/verifica.md`). Mai e2e. Un
+  controllo che non esiste blocca ogni PR per sempre: la PR di release non lo ha finché il
+  proprietario non approva, ed è voluto;
 - bypass per il ruolo admin.
 
 ```bash
@@ -105,7 +138,7 @@ gh api repos/<owner>/<repo>/rules/branches/develop        # verifica
 | L'agente non parte: "non-human actor" | la action rifiutava gli avvii fatti dal bot | la CLI al posto della action |
 | "esito.json non trovato" | permesso di scrittura ristretto a un percorso | `esito.json` nella radice, Write libero in un job in sola lettura |
 | "Non sono riuscito ad aprire la pull request" | il token della App non legge le issue | issue lette con il token di Actions |
-| PR aperta ma CI ferma | gli eventi del token di Actions non avviano workflow | PR, push e merge con l'App |
+| PR aperta ma verifica ferma | gli eventi del token di Actions non avviano workflow | PR, push e merge con l'App |
 | Commit assente dalla release | titolo squash senza `feat:`/`fix:` | prefisso da `titolo_squash` |
 | "Il developer non ha prodotto un risultato" | `bash -e` chiudeva il passo prima dello stato | controlli dentro `if …; then` |
 | Tre fallimenti su `format:check` | file scritti dall'agente non formattati | formattazione di tutto il ramo prima dei controlli |

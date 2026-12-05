@@ -21,8 +21,8 @@ richiamano. Chi cambia un comportamento cambia prima questo file.
    specifica estesa, sotto-task e revisore; la completa fa tutto. Un solo agente per
    sotto-task, che scrive test e codice in TDD. Il consumo di ogni passo (turni, costo,
    minuti) finisce nei commenti.
-6. **Niente copie.** La catena vive in un repository solo; ogni progetto ha un wrapper di
-   workflow e un file di configurazione (docs/configurazione.md).
+6. **Niente copie.** La catena vive in un repository solo; ogni progetto ha tre file di
+   workflow e la cartella `.catena/` (docs/configurazione.md).
 7. **Il nucleo è portabile** (docs/portabilita.md): prompt, script e logica non dipendono da
    GitHub; la piattaforma sta in un adattatore e nei file di workflow. Gli stessi prompt
    girano anche in una sessione di Claude Code con la skill `/catena` (docs/locale.md).
@@ -32,14 +32,14 @@ richiamano. Chi cambia un comportamento cambia prima questo file.
 | Ruolo | Modello | Turni | Timeout | Strumenti | Cosa produce |
 |---|---|---|---|---|---|
 | Team leader | opus | 30 | 20 min | Read, Glob, Grep, Write | `esito.json`: specifica + corsia + sottotask, o domanda; in escalation la decisione |
-| Developer | sonnet | 70 | 55 min | Read, Glob, Grep, Write, Edit, Bash solo su `controlli.sh` e `rimuovi.sh` (cancella file normali, mai protetti o e2e) | test e codice del sottotask, in TDD |
+| Developer | sonnet | 70 | 55 min | Read, Glob, Grep, Write, Edit, Bash solo su `esegui.sh` (comandi del progetto nel container), `controlli.sh` e `rimuovi.sh` (cancella file normali, mai protetti o e2e) | test e codice del sottotask, in TDD |
 | Revisore | opus | 30 | 25 min | Read, Glob, Grep, Write | `esito.json`: approvato / sottotask / rimuovi / ripristina, più `proposte` di regole di progetto per il proprietario |
 | Editor | haiku | 15 | 15 min | Read, Glob, Grep, Write, Edit | documentazione |
 | Retrospettiva | opus | 30 | 20 min | Read, Glob, Grep, Write | `esito.json`: riassunto, consigli per il progetto (con il file) e per la catena, di un giro con problemi |
-| Applica | sonnet | 40 | 25 min | Read, Glob, Grep, Write, Edit | i consigli approvati dal proprietario, solo in `CLAUDE.md`, `.claude/`, `.catena.yml`, `docs/`, `README.md` |
+| Applica | sonnet | 40 | 25 min | Read, Glob, Grep, Write, Edit | i consigli approvati dal proprietario, solo in `CLAUDE.md`, `.claude/`, `.catena/config.yml`, `docs/`, `README.md` |
 | Product owner | opus | — | — | lettura + gh issue | issue pronte; **fuori dai workflow** |
 
-Modello e turni si possono cambiare per progetto in `.catena.yml` (`modello_<ruolo>`,
+Modello e turni si possono cambiare per progetto in `.catena/config.yml` (`modello_<ruolo>`,
 `turni_<ruolo>`). Il team leader fa anche il revisore: ruolo diverso, stessa testa.
 
 Claude gira con la **CLI di Claude Code** in modalità non interattiva (`claude -p`), non con
@@ -59,11 +59,11 @@ Legge il `CLAUDE.md` del progetto come in una sessione normale.
 | `turn-developer` | catena | il turno è del developer |
 | `turn-reviewer` | catena | il turno è del revisore |
 | `turn-editor` | catena | il turno è dell'editor |
-| `turn-ci` | catena | il turno è di pull request e CI |
+| `turn-ci` | catena | il turno è di pull request e verifica |
 | `turn-human` | catena | aspetta il proprietario (domanda, blocco, preflight fallito): un suo commento o `auto` fa ripartire |
 | `retrospective` | catena | la retrospettiva ha consigli per il progetto da guardare |
 | `retrospective-approved` | **solo il proprietario** | approva i consigli: parte l'applicazione |
-| `unione-automatica` | catena / sessione locale | sulla **pull request**: a CI verde si unisce da sola |
+| `unione-automatica` | catena / sessione locale | sulla **pull request**: a verifica verde si unisce da sola |
 
 Sull'issue principale (e sul sotto-task su cui si lavora) c'è **una sola** etichetta `turn-*`
 alla volta: di chi è la palla. Un'issue è «in corso» se ha un `turn-*` diverso da `turn-human`;
@@ -86,7 +86,7 @@ Lo stato di un'issue è nei suoi commenti, riconosciuti dal titolo con cui comin
 | `## Escalation` | sotto-task | il team leader è stato chiamato (al massimo una volta) |
 | `## Domanda del developer` | sotto-task | il developer chiede al team leader (riga `Tentativo: n`); al massimo 2 per sotto-task |
 | `## Risposta del team leader` | sotto-task | la risposta: il developer riparte dallo stesso tentativo. Una domanda è aperta se l'ultimo tra questi due commenti è la domanda |
-| `## Riparazione n` | issue | la CI della PR era rossa, il developer la ripara (al massimo una) |
+| `## Riparazione n` | issue | la verifica della PR era rossa, il developer la ripara (al massimo una) |
 | `## Pull request pronta` | issue | la PR è aperta |
 | `## Retrospettiva` | issue | i consigli del giro (o «Niente da proporre»); l'ultimo vale |
 
@@ -100,12 +100,12 @@ corpo le note del developer e i test della base che ha toccato.
 1. **Avvio** su `auto` del proprietario, su un commento del proprietario su un'issue `turn-human`, dalla coda o dal
    guardiano. Rifiuta: non del proprietario, sotto-task, né task né hotfix, PR già aperta.
    Coda: un'issue principale alla volta. **Preflight**: segreto di Claude, token della App,
-   environment `agenti`, `.catena.yml`, workflow della CI; le etichette mancanti le crea.
+   environment `agenti`, `.catena/config.yml` e `controlli.sh`, i tre workflow del progetto; le etichette mancanti le crea.
    Poi riparte dal punto giusto leggendo stati e ramo.
 2. **Team leader**: specifica + corsia. Diretta → developer sull'issue. Completa →
    sub-issue, poi la prima.
 3. **Developer**: libero di aggiungere, togliere o cambiare dipendenze nel manifest: dopo lancia
-   `controlli.sh aggiorna` (chiave `aggiorna` di `.catena.yml`, con la rete, nel container), che
+   `controlli.sh aggiorna` (verbo `aggiorna` di `.catena/controlli.sh`, con la rete, nel container), che
    scarica i pacchetti e riallinea il lock; il lock non lo scrive a mano, e la raccolta rilancia
    `aggiorna` se manifest o lock sono cambiati (se fallisce il tentativo è fallito). Ogni
    dipendenza nuova o tolta ha una riga in `note-developer.md`. Lavora in TDD: prima i test del
@@ -114,8 +114,8 @@ corpo le note del developer e i test della base che ha toccato.
    test della base li può modificare e cancellare se il sotto-task cambia o toglie il
    comportamento che verificano, con il perché in `note-developer.md`. Lo script ripristina i
    file protetti, gli e2e e i test bloccati dal revisore (`Test bloccati:` del sotto-task),
-   formatta tutto il ramo, esegue lint, tipi, test (e test con database) come la CI. Verde →
-   un commit, sotto-task chiuso, prossimo. Rosso → `wip:` sul ramo, tentativo dopo con
+   formatta tutto il ramo (`controlli.sh formatta`); i controlli mirati li ha già lanciati con `esegui.sh`, la suite completa la fa la verifica. Fatto →
+   un commit, sotto-task chiuso, prossimo. Fallito (nessun file toccato, o `aggiorna` rosso) → `wip:` sul ramo, tentativo dopo con
    l'errore e il lavoro già fatto; al secondo → escalation. Se la specifica non regge può
    chiedere al team leader (`domanda-developer.md`): la risposta arriva come file `domande.md`.
 4. **Revisore**: approva, o aggiunge sotto-task / rimuove file / fa ripristinare test della
@@ -125,16 +125,16 @@ corpo le note del developer e i test della base che ha toccato.
    che seguono. In corsia diretta e dopo una riparazione parte solo se il developer ha
    toccato test della base.
 5. **Editor**: solo documentazione; il resto si scarta con un avviso.
-6. **Chiusura**: PR aperta dall'App (la CI parte). `unione-automatica` per ogni `task`, anche
+6. **Chiusura**: PR aperta dall'App (la verifica parte). `unione-automatica` per ogni `task`, anche
    con le riserve del revisore (restano scritte nella PR). Hotfix: la PR la unisce il
    proprietario.
-7. **Unione**: a CI verde squash con il prefisso del release (`feat:`/`fix:`), ramo
+7. **Unione**: a verifica verde, se develop è fermo sul commit verificato, squash con il prefisso del release (`feat:`/`fix:`), ramo
    cancellato, issue chiusa (o `in-develop` fino al rilascio, con `chiudi_issue: produzione`),
-   staging; a CI rossa una riparazione, poi `turn-human`. Poi la coda.
+   staging; a verifica rossa una riparazione, poi `turn-human`. Poi la coda.
 8. **PR chiusa a mano**: ordine sull'issue, ramo cancellato, coda.
 9. **Guardiano** (ogni ora): issue in corso (un `turn-*` diverso da `turn-human`) ferme da più di 90 minuti senza esecuzioni
    attive → ripartenza; niente in corso → coda.
-10. **Retrospettiva** (chiave `retrospettiva` di `.catena.yml`, `si` predefinito): dopo l'unione
+10. **Retrospettiva** (chiave `retrospettiva` di `.catena/config.yml`, `si` predefinito): dopo l'unione
     (o la chiusura a mano), se il giro ha avuto problemi (commenti `## Domanda`, revisioni con
     sottotask, file rimossi o riserve, riparazioni, risultati non validi; sui sotto-task
     escalation, domande del developer o tentativi falliti), parte il ruolo retrospettiva sulla
@@ -142,7 +142,7 @@ corpo le note del developer e i test della base che ha toccato.
     riporta a mano il proprietario). Con consigli per il progetto l'issue ha `retrospective`;
     se il proprietario mette `retrospective-approved` (solo lui) parte `applica` su
     `retrospettiva/issue-<n>` dalla base di sviluppo, che può toccare solo `CLAUDE.md`,
-    `.claude/`, `.catena.yml`, `docs/`, `README.md` (mai `.github/` né `.env`); poi la chiusura
+    `.claude/`, `.catena/config.yml`, `docs/`, `README.md` (mai `.github/` né `.env`); poi la chiusura
     apre la PR `chore: retrospettiva di #n`, senza etichette né `unione-automatica`: la unisce
     il proprietario. Se non fa niente, non succede niente.
 
@@ -150,17 +150,17 @@ corpo le note del developer e i test della base che ha toccato.
 
 | Fallimento | Passo dopo |
 |---|---|
-| Agente tocca `.github/`, `.claude/`, `CLAUDE.md`, `.catena.yml`, `.env`, e2e | file ripristinati, avviso nel commento, si prosegue |
+| Agente tocca `.github/`, `.claude/`, `CLAUDE.md`, `.catena/`, `.env`, e2e | file ripristinati, avviso nel commento, si prosegue |
 | Developer tocca test della base bloccati dal revisore | ripristinati; i controlli decidono; se rossi, **escalation subito** |
 | `aggiorna` fallisce dopo il developer (pacchetto inesistente, rete) | tentativo fallito con il log, come un controllo rosso |
 | Il developer non può decidere (specifica contraddittoria, informazione mancante) | `domanda-developer.md`: patch in `wip: #n domanda`, domanda sul sotto-task, risponde il team leader (`risposta`, `domanda` al proprietario, o `riformula`); oltre 2 domande conta come tentativo fallito |
-| Developer rosso (tentativo 1) | `wip:` sul ramo; tentativo dopo con errore e lavoro |
-| Developer rosso al tentativo 2 | **escalation** al team leader: `riformula` (ramo pulito, sotto-task più piccoli o interfaccia corretta), `bloccato` (azione: la palla al proprietario) |
+| Developer fallito (tentativo 1: nessun file, `aggiorna` rosso) | `wip:` sul ramo; tentativo dopo con errore e lavoro |
+| Developer fallito al tentativo 2 | **escalation** al team leader: `riformula` (ramo pulito, sotto-task più piccoli o interfaccia corretta), `bloccato` (azione: la palla al proprietario) |
 | Escalation già fatta | `turn-human`, lavoro parziale sul ramo |
 | Team leader / revisore senza `esito.json` valido | un secondo tentativo, poi `turn-human` |
 | Revisore oltre 2 giri | riserve: la PR si unisce da sola, le riserve restano nella PR; interviene il proprietario solo al merge in master |
 | Editor fuori da docs | scartato, si prosegue |
-| CI rossa dopo la PR | una riparazione del developer (con i suoi tentativi, senza escalation), poi `turn-human` |
+| Verifica rossa dopo la PR | una riparazione del developer (con i suoi tentativi, senza escalation), poi `turn-human` |
 | Preflight fallito | `turn-human` con l'elenco esatto |
 | Workflow morto (timeout, GitHub) | il guardiano riparte dal punto giusto |
 | Domanda del team leader | la risposta del proprietario riavvia |
@@ -171,13 +171,13 @@ Da Claude Code o claude.ai, quando il criterio della corsia diretta vale, Claude
 modifica su un ramo, apre la PR verso `develop` con etichetta `task` (o `hotfix` verso
 `master`) e, solo verso `develop` e se il proprietario non dice altro, `unione-automatica`:
 in `master` unisce sempre lui. Nel corpo: `Corsia:
-diretta` e il motivo. La CI e l'unione sono le stesse della catena. Niente issue.
+diretta` e il motivo. La verifica e l'unione sono le stesse della catena. Niente issue.
 
 ## 8. File protetti
 
 Nessun agente può cambiare, salvo `applica` dopo l'approvazione del proprietario (sezione 5, passo 10;
 mai `.github/`): `.github/`, `.gitlab-ci*`, `.claude/`, `CLAUDE.md`,
-`.catena.yml`, file `.env` (non `.example`), più `file_protetti` di `.catena.yml`. I test e2e
+`.catena/`, file `.env` (non `.example`), più `file_protetti` di `config.yml`. I test e2e
 non si scrivono né si modificano. I test che esistono già nella base il developer può
 modificarli e cancellarli (note di spiegazione, giudizio del revisore), tranne quelli che il
 revisore ha fatto ripristinare (`test_bloccati`). Le modifiche agli altri file protetti le propone una persona, in una PR
@@ -195,7 +195,7 @@ porta a `turn-human`; quella dell'editor fuori da `docs` si scarta.
 | Escalation per sottotask | 1 | `MAX_ESCALATION` |
 | Riparazioni per PR | 1 | `MAX_RIPARAZIONI` |
 | Domande del developer per sotto-task | 2 | `MAX_DOMANDE` |
-| Fermo prima della ripresa del guardiano | 90 min | `guardiano_minuti` in `.catena.yml` |
+| Fermo prima della ripresa del guardiano | 90 min | `guardiano_minuti` in `config.yml` |
 | Nota passata tra i passi | 3000 caratteri | `pf_passo_avvia` |
 | Diff passato al revisore | 200 kB | `contesto.sh` |
 
@@ -207,9 +207,9 @@ Per costruzione, la catena aspetta una persona solo in tre casi:
 |---|---|---|
 | `turn-human` per una domanda del team leader (richiesta ambigua o area delicata) | il proprietario | un commento sull'issue: riparte da sola |
 | `turn-human` dopo l'escalation, o per infrastruttura rotta | il proprietario | sistema, poi un commento o `auto` |
-| pull request verso `master` (release, hotfix) | il proprietario | il merge è l'OK al rilascio |
+| pull request verso `master` (release, hotfix) | il proprietario | la sua approvazione è l'OK al rilascio: poi verifica e unione dell'App |
 
-Tutto il resto riparte da solo: tentativi, escalation, riparazione della CI, coda, guardiano.
+Tutto il resto riparte da solo: tentativi, escalation, riparazione della verifica, coda, guardiano.
 
 ## 11. Regole di progetto
 
