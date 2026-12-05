@@ -1,7 +1,8 @@
-# Unione, riutilizzabile (workflow_call), niente Claude: a CI finita, le pull request con
-# `unione-automatica` si uniscono (verde) o si riparano (rosso). Il merge lo fa l'App
-# della catena (environment `agenti`): un merge col token di Actions non farebbe partire
-# release e staging.
+# Unione, riutilizzabile (workflow_call), niente Claude: a verifica finita, le pull request verso
+# develop con `unione-automatica` si uniscono (verde, se develop non è andato avanti) o si
+# riparano (rosso); quelle verso master si uniscono se il proprietario le ha approvate. Il merge
+# lo fa l'App della catena (environment `agenti`): un merge col token di Actions non farebbe
+# partire rilascio e staging.
 name: Catena unione
 
 on:
@@ -14,7 +15,7 @@ on:
         type: string
         required: true
       esito:
-        description: Conclusione della CI (success, failure, cancelled, …)
+        description: Conclusione della verifica (success, failure, cancelled, …)
         type: string
         required: true
       run_id:
@@ -41,7 +42,7 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
-      actions: write
+      actions: write   # actions: read basta per scaricare l'artifact `base`; write per le corse
     env:
       CATENA: ${{ github.workspace }}/catena
       REPO_DIR: ${{ github.workspace }}/repo
@@ -77,7 +78,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: repo
-          sparse-checkout: .catena.yml
+          sparse-checkout: .catena/config.yml
           sparse-checkout-cone-mode: false
 
       - name: Unione

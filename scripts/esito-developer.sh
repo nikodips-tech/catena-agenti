@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Esito del developer (token in scrittura, niente Claude).
-# - Controlli verdi: un solo commit "feat: #<n>" (o "fix:" per gli hotfix) che assorbe i
+# - Esito ok (formattato, dipendenze allineate): un solo commit "feat: #<n>" (o "fix:" per gli hotfix) che assorbe i
 #   tentativi precedenti (wip:), con nel corpo le note del developer e i test della base
 #   toccati; push, sotto-task chiuso, passo dopo (prossimo sotto-task, revisione, oppure
 #   chiusura in corsia diretta e nelle riparazioni, a meno che abbia toccato test della base:
 #   allora la revisione).
-# - Controlli rossi: il lavoro parziale resta sul ramo come "wip: #<n> tentativo k", così il
+# - Esito fallito (aggiornamento delle dipendenze o nessun file): il lavoro parziale resta sul ramo come "wip: #<n> tentativo k", così il
 #   tentativo dopo corregge invece di rifare. Al fallimento di MAX_TENTATIVI escalation al
 #   team leader (una volta), poi `turn-human`. Subito, se la raccolta ha ripristinato test
 #   bloccati dal revisore.

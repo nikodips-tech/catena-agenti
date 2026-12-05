@@ -8,9 +8,9 @@ passaggio costi il meno possibile.
 
 | Strato | Dove | Dipende dalla piattaforma? |
 |---|---|---|
-| **Nucleo** | `agenti/` (prompt), `scripts/` (logica), `docs/`, `.catena.yml` del progetto | no |
+| **Nucleo** | `agenti/` (prompt), `scripts/` (logica), `docs/`, `.catena/` del progetto | no |
 | **Adattatore** | `piattaforme/<nome>/adattatore.sh` | sì: una funzione per ogni cosa chiesta alla piattaforma |
-| **Innesco** | `.github/workflows/*.yml` (riutilizzabili) + `modello-repo/.github/workflows/catena.yml` | sì: eventi, job, permessi, identità |
+| **Innesco** | `.github/workflows/*.yml` (riutilizzabili) + i tre file di `modello-repo/.github/workflows/` | sì: eventi, job, permessi, identità |
 
 Gli script del nucleo chiamano la piattaforma **solo** tramite le funzioni `pf_*`
 dell'adattatore, caricato da `comune.sh` in base a `PIATTAFORMA`. Nessun `gh` fuori da
@@ -67,6 +67,6 @@ come su GitHub.
 
 ## Cosa non è portabile per scelta
 
-- La CI condivisa (`.github/workflows/ci.yml`) e i ruleset: sono GitHub. Gli script in
+- La verifica condivisa (`.github/workflows/verifica.yml`) e i ruleset: sono GitHub. Gli script in
   `scripts/ci/` invece no.
 - Il modello di repo contiene `.github/`; per un'altra piattaforma avrà la sua cartella.

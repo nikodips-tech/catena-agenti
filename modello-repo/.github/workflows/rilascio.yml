@@ -1,0 +1,83 @@
+# Il rilascio del progetto: quello condiviso della catena (nikodips-tech/catena-agenti). Non si
+# modifica: identico in tutti i progetti.
+#   push in develop       → release (PR release/x.y.z), cache delle dipendenze, staging
+#   push in master        → tag x.y.z, issue chiuse, riporto in develop
+#   push di un tag x.y.z  → immagini con il tag e `.catena/deploy.sh produzione`
+#   approvazione          → verifica con le immagini sulla PR di release o di hotfix
+#   a mano                → staging-accendi, staging-spegni, produzione (con la versione)
+name: Rilascio
+
+on:
+  push:
+    branches: [develop, master]
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+  pull_request_review:
+    types: [submitted]
+  workflow_dispatch:
+    inputs:
+      azione:
+        description: Cosa fare
+        type: choice
+        options: [staging-accendi, staging-spegni, produzione]
+        required: true
+      versione:
+        description: Per `produzione`, la versione x.y.z di un tag esistente
+        type: string
+        default: ""
+
+permissions: {}
+
+jobs:
+  sviluppo:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    permissions:
+      contents: read
+      packages: write
+    uses: nikodips-tech/catena-agenti/.github/workflows/rilascio.yml@v3
+    with:
+      evento: sviluppo
+    secrets: inherit
+
+  master:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    permissions:
+      contents: read
+    uses: nikodips-tech/catena-agenti/.github/workflows/rilascio.yml@v3
+    with:
+      evento: master
+    secrets: inherit
+
+  tag:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    permissions:
+      contents: read
+      packages: write
+    uses: nikodips-tech/catena-agenti/.github/workflows/rilascio.yml@v3
+    with:
+      evento: tag
+      versione: ${{ github.ref_name }}
+    secrets: inherit
+
+  approvazione:
+    if: >-
+      github.event_name == 'pull_request_review' && github.event.review.state == 'approved' &&
+      github.event.review.user.login == github.repository_owner
+    permissions:
+      contents: read
+      actions: write
+    uses: nikodips-tech/catena-agenti/.github/workflows/rilascio.yml@v3
+    with:
+      evento: approvazione
+    secrets: inherit
+
+  manuale:
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      packages: write
+    uses: nikodips-tech/catena-agenti/.github/workflows/rilascio.yml@v3
+    with:
+      evento: manuale
+      azione: ${{ inputs.azione }}
+      versione: ${{ inputs.versione }}
+    secrets: inherit

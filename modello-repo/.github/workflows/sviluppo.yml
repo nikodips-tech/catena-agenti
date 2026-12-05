@@ -1,18 +1,18 @@
 # La catena di agenti in questo progetto: un solo file, che richiama i workflow riutilizzabili
-# di nikodips-tech/catena-agenti (tag v2). Qui ci sono solo gli eventi e le condizioni; tutta la
-# logica sta nella catena. Configurazione del progetto: .catena.yml nella radice.
+# di nikodips-tech/catena-agenti (tag v3). Qui ci sono solo gli eventi e le condizioni; tutta la
+# logica sta nella catena. Configurazione del progetto: .catena/config.yml.
 #
 # Eventi:
 #   issues labeled `auto`         → avvio (solo se la mette il proprietario)
 #   issues labeled `retrospective-approved` → avvio: applica i consigli della retrospettiva (solo il proprietario)
 #   issue_comment del proprietario su un'issue `turn-human` → avvio (la risposta fa ripartire)
 #   workflow_dispatch             → un passo della catena (lo usano gli script, o un avvio a mano)
-#   workflow_run della CI         → unione delle pull request con `unione-automatica`
-#   pull_request closed           → ordine dopo un'unione o una chiusura fatta a mano
+#   workflow_run della verifica         → unione delle pull request con `unione-automatica`
+#   pull_request closed           → ordine dopo un'unione o una chiusura; `in-develop` alle issue citate
 #   schedule                      → guardiano: riprende le issue ferme, avvia la coda
 #
 # I permessi stanno sui job: un workflow riutilizzabile può solo ridurre quelli che riceve.
-name: Catena
+name: Sviluppo
 run-name: "Catena: ${{ github.event_name == 'workflow_dispatch' && format('{0} #{1}', inputs.passo, inputs.issue) || github.event_name }}"
 
 on:
@@ -44,7 +44,7 @@ on:
         type: string
         default: ""
   workflow_run:
-    workflows: [CI]
+    workflows: [Verifica]
     types: [completed]
   pull_request:
     types: [closed]
@@ -69,7 +69,7 @@ jobs:
       issues: write
       actions: write
       pull-requests: read
-    uses: nikodips-tech/catena-agenti/.github/workflows/avvio.yml@v2
+    uses: nikodips-tech/catena-agenti/.github/workflows/avvio.yml@v3
     with:
       issue: ${{ github.event.issue.number || inputs.issue }}
       evento: ${{ github.event_name == 'issues' && 'etichetta' || github.event_name == 'issue_comment' && 'commento' || 'dispatch' }}
@@ -85,7 +85,7 @@ jobs:
       actions: write
       pull-requests: write
       packages: read   # il container su ghcr.io, anche privato
-    uses: nikodips-tech/catena-agenti/.github/workflows/agente.yml@v2
+    uses: nikodips-tech/catena-agenti/.github/workflows/agente.yml@v3
     with:
       ruolo: ${{ inputs.passo }}
       issue: ${{ inputs.issue }}
@@ -100,7 +100,7 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
-    uses: nikodips-tech/catena-agenti/.github/workflows/chiusura.yml@v2
+    uses: nikodips-tech/catena-agenti/.github/workflows/chiusura.yml@v3
     with:
       issue: ${{ inputs.issue }}
       retrospettiva: ${{ inputs.passo == 'chiusura-retrospettiva' }}
@@ -120,7 +120,7 @@ jobs:
       issues: write
       pull-requests: write
       actions: write
-    uses: nikodips-tech/catena-agenti/.github/workflows/unione.yml@v2
+    uses: nikodips-tech/catena-agenti/.github/workflows/unione.yml@v3
     with:
       ramo: ${{ github.event.workflow_run.head_branch }}
       sha: ${{ github.event.workflow_run.head_sha }}
@@ -134,7 +134,8 @@ jobs:
       contents: write
       issues: write
       actions: write
-    uses: nikodips-tech/catena-agenti/.github/workflows/pr-chiusa.yml@v2
+      pull-requests: read
+    uses: nikodips-tech/catena-agenti/.github/workflows/pr-chiusa.yml@v3
     with:
       pr: ${{ github.event.pull_request.number }}
       ramo: ${{ github.event.pull_request.head.ref }}
@@ -148,5 +149,5 @@ jobs:
       contents: read
       issues: write
       actions: write
-    uses: nikodips-tech/catena-agenti/.github/workflows/guardiano.yml@v2
+    uses: nikodips-tech/catena-agenti/.github/workflows/guardiano.yml@v3
     secrets: inherit

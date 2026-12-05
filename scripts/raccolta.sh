@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Dopo Claude, senza Claude: raccoglie ciò che l'agente ha cambiato nel checkout e lo giudica.
 # I file protetti si rimettono com'erano (avviso, non blocco); i file fuori ambito del ruolo
-# si scartano; per il developer si formatta e si eseguono i controlli. Il risultato va in
+# si scartano; per il developer si formatta (la suite la fa la CI). Il risultato va in
 # $ESITO_DIR (artifact) per il job esito: stato, messaggio.md, motivo.txt, avvisi.md,
 # patch.diff, file.txt, esito.json.
 # Uso: raccolta.sh <ruolo>. Variabili: INIZIO (commit di partenza), BASE, RAMO, SOTTOTASK, ISSUE.
@@ -39,7 +39,7 @@ fotografa() {
 stato() { echo "$1" > "$ESITO_DIR/stato"; }
 
 # File protetti: mai un blocco, si rimettono com'erano e si avvisa (non per `applica`: i consigli approvati
-# toccano CLAUDE.md, .claude/, .catena.yml, e lo scarto lo fa il suo caso più sotto)
+# toccano CLAUDE.md, .claude/, .catena/config.yml, e lo scarto lo fa il suo caso più sotto)
 if [ "$ruolo" != applica ]; then avviso_file "File protetti toccati e ripristinati" "$(ripristina_protetti "$BASE")"; fi
 fotografa
 
@@ -74,14 +74,25 @@ case "$ruolo" in
       log "developer: domanda al team leader, $(cat "$ESITO_DIR/consumo.txt")"
       exit 0
     fi
-    # Formattazione di tutto ciò che cambia rispetto alla base, test compresi
-    mapfile -t cambiati < <(git diff --cached --name-only --diff-filter=d --no-renames "origin/$BASE" || true)
-    [ "${#cambiati[@]}" -eq 0 ] || bash "$CATENA/scripts/controlli.sh" formatta "${cambiati[@]}" > /dev/null 2>&1 || true
+    # Formattazione di tutto il repository (`controlli.sh formatta`), poi si rimettono come
+    # nella base i file che la formattazione ha cambiato e che il developer non aveva toccato:
+    # nella patch non deve entrare rumore. La suite completa la fa la CI
+    mapfile -t cambiati < <(git diff --cached --name-only --no-renames "origin/$BASE" || true)
+    if [ "${#cambiati[@]}" -gt 0 ]; then
+      bash "$CATENA/scripts/controlli.sh" formatta > "$LOG_DIR/formatta-raccolta.log" 2>&1 || true
+      git add -A -- . ":!esito.json" > /dev/null 2>&1 || true
+      mapfile -t dopo < <(git diff --cached --name-only --no-renames "origin/$BASE" || true)
+      rumore=()
+      for f in "${dopo[@]}"; do
+        printf '%s\n' "${cambiati[@]}" | grep -qxF -- "$f" || rumore+=("$f")
+      done
+      [ "${#rumore[@]}" -eq 0 ] || ripristina_da "origin/$BASE" "${rumore[@]}"
+    fi
     fotografa
     # Manifest o lock cambiati: `aggiorna` riallinea il lock al manifest (anche se il developer
     # se n'è dimenticato o l'ha scritto a mano). Con la rete e nel container dei controlli
     aggiorna_ko=""
-    if [ -n "$(cfg aggiorna)" ] && grep -qP -- "$RE_MANIFEST|$RE_LOCK" "$ESITO_DIR/file.txt"; then
+    if grep -qP -- "$RE_MANIFEST|$RE_LOCK" "$ESITO_DIR/file.txt"; then
       if bash "$CATENA/scripts/controlli.sh" aggiorna > "$LOG_DIR/aggiorna-raccolta.log" 2>&1; then fotografa; else aggiorna_ko=1; fi
     fi
     if [ -n "$aggiorna_ko" ]; then
@@ -91,17 +102,9 @@ case "$ruolo" in
     elif [ ! -s "$ESITO_DIR/file.txt" ] && [ -z "$(git log --format=%s "origin/$BASE..HEAD" | grep -E "^wip: #$SOTTOTASK " || true)" ]; then
       stato fallito
       echo "il developer non ha modificato nessun file (uscita di Claude: $uscita)" | tee "$ESITO_DIR/messaggio.md" > "$ESITO_DIR/motivo.txt"
-    # `if` e non `$?`: la shell di Actions esce al primo errore e lo stato non verrebbe scritto
-    elif CATENA_REINSTALLA=1 bash "$CATENA/scripts/controlli.sh" tutto > "$LOG_DIR/controlli.log" 2>&1; then
-      stato ok
     else
-      stato fallito
-      { [ -z "$toccati" ] || printf 'Avevi toccato test bloccati dal revisore (%s): sono stati ripristinati.\n\n' "$(paste -sd, - <<< "$toccati")"
-        tail -c 4000 "$LOG_DIR/controlli.log"; } > "$ESITO_DIR/messaggio.md"
-      riga=$(grep -m1 -E ': FALLITO' "$LOG_DIR/controlli.log" || tail -n 1 "$LOG_DIR/controlli.log")
-      echo "controlli falliti: $riga" > "$ESITO_DIR/motivo.txt"
-    fi
-    cp "$LOG_DIR/controlli.log" "$ESITO_DIR/controlli.log" 2> /dev/null || true ;;
+      stato ok
+    fi ;;
 
   editor)
     fuori=$(grep -vE "$RE_DOCS" "$ESITO_DIR/file.txt" || true)

@@ -47,7 +47,7 @@ pf_issue_aperte() {
 }
 
 # ---------------------------------------------------------------- passi della catena
-# pf_passo_avvia <passo> <issue> [sottotask] [tentativo] [file nota]: il wrapper catena.yml del progetto
+# pf_passo_avvia <passo> <issue> [sottotask] [tentativo] [file nota]: il wrapper sviluppo.yml del progetto
 pf_passo_avvia() {
   local nota=""
   if [ -n "${5:-}" ] && [ -f "$5" ]; then nota=$(tronca 3000 < "$5"); fi
@@ -97,6 +97,20 @@ pf_pr_unisci() {
   if [ -n "${4:-}" ]; then con_app gh pr merge "$1" "--$2" --delete-branch --subject "$3" --body "$4"
   else con_app gh pr merge "$1" "--$2" --delete-branch --subject "$3"; fi
 }
+# pf_pr_aggiorna_ramo <pr>: porta il ramo della PR alla testa della base; il push è dell'App,
+# quindi la verifica riparte (App)
+pf_pr_aggiorna_ramo() { con_app gh api -X PUT "repos/$GH_REPO/pulls/$1/update-branch" --silent; }
+# pf_pr_approvata <pr> <sha>: l'ultima revisione del proprietario è APPROVED ed è sul commit <sha>
+pf_pr_approvata() {
+  local ultima
+  ultima=$(gh api --paginate "repos/$GH_REPO/pulls/$1/reviews" \
+    --jq ".[] | select(.user.login == \"$(pf_proprietario)\" and (.state == \"APPROVED\" or .state == \"CHANGES_REQUESTED\" or .state == \"DISMISSED\")) | \"\(.state) \(.commit_id)\"" | tail -n 1)
+  [ "$ultima" = "APPROVED $2" ]
+}
+# pf_testa_ramo <ramo>: lo SHA della testa del ramo
+pf_testa_ramo() { gh api "repos/$GH_REPO/branches/$1" --jq .commit.sha; }
+# pf_ramo_antenato <ramo> <sha>: vero se la testa del ramo è antenata di <sha> (o coincide)
+pf_ramo_antenato() { [[ "$(gh api "repos/$GH_REPO/compare/$1...$2" --jq .status 2> /dev/null)" =~ ^(ahead|identical)$ ]]; }
 # JSON {numero, titolo, corpo, etichette[], ramo, base, stato, unita}
 pf_pr_json() {
   gh pr view "$1" --json number,title,body,labels,headRefName,baseRefName,state,mergedAt \
@@ -106,6 +120,8 @@ pf_pr_json() {
 # ---------------------------------------------------------------- CI
 pf_ci_falliti() { gh run view "$1" --json jobs --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | "- \(.name): \(.url)"'; }
 pf_ci_log_falliti() { gh run view "$1" --log-failed 2> /dev/null | tail -c 6000 || true; }
+# pf_ci_artifact <corsa> <nome> <cartella>: scarica l'artifact di una corsa (serve actions: read)
+pf_ci_artifact() { gh run download "$1" -n "$2" -D "$3" > /dev/null 2>&1; }
 
 # ---------------------------------------------------------------- repository
 pf_etichetta_crea() { gh label create "$1" --color "$2" --description "$3" --force > /dev/null; }

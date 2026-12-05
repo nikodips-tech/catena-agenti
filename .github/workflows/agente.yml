@@ -1,6 +1,6 @@
 # Un agente della catena, qualunque sia il ruolo (team-leader, developer, revisore, editor,
 # retrospettiva, applica).
-# Riutilizzabile (workflow_call): lo chiama il wrapper catena.yml di ogni progetto.
+# Riutilizzabile (workflow_call): lo chiama sviluppo.yml di ogni progetto.
 #
 # Due job:
 #   agente  token in SOLA LETTURA: prepara i dati, esegue Claude Code (la CLI) e raccoglie
@@ -122,7 +122,7 @@ jobs:
       # Le dipendenze prima di Claude: così il loro output non entra nel suo contesto
       - name: Dipendenze
         if: inputs.ruolo == 'developer'
-        run: bash "$CATENA/scripts/controlli.sh" install
+        run: bash "$CATENA/scripts/controlli.sh" installa
 
       - name: Claude Code
         run: npm install -g --silent "@anthropic-ai/claude-code@${{ inputs.claude_code_versione }}"

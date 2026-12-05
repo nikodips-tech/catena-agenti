@@ -9,7 +9,7 @@ la catena di adesso. Sessione aperta nella cartella del repository, **un progett
 sessione**.
 
 Leggi prima `<CARTELLA>/prompt/regole-sessione.md`, poi `<CARTELLA>/docs/specifica.md`,
-`<CARTELLA>/docs/configurazione.md`, `<CARTELLA>/docs/permessi.md`.
+`<CARTELLA>/docs/configurazione.md`, `<CARTELLA>/docs/permessi.md`, `<CARTELLA>/docs/verifica.md`, `<CARTELLA>/docs/rilascio.md`.
 
 ## 1. Ricognizione (solo lettura)
 
@@ -40,16 +40,16 @@ controlli obbligatori che non arrivano più.
 - Le etichette del metodo precedente (anche priorità e valutazione). Quelle standard di
   GitHub restano; quelle della catena le ricrea il preflight.
 
-**Resta**: i workflow di rilascio in produzione, staging e anteprima, con gli script e le
+**Resta** (finché `deploy.sh` non li sostituisce, passo H dell'installazione): i workflow di rilascio in produzione, staging e anteprima, con gli script e le
 configurazioni che usano (per esempio `progetto.yml` e `progetto.sh`), i segreti, le
 variabili, l'environment `agenti`. Sono del progetto, la catena non li sostituisce. Una PR di
-release aperta resta: la nuova `Release` la riconosce dal nome del ramo.
+release aperta resta: il nuovo `Rilascio` la riconosce dal nome del ramo.
 
 Sequenza:
 1. `gh workflow disable` su ogni workflow da cancellare, **tranne** quelli con lo stesso
-   percorso di un file che l'installazione ricrea (`catena.yml`, `ci.yml`, `release.yml`,
-   `tag-master.yml`, `in-develop.yml`): GitHub ricorda lo stato per percorso, il file
-   ricreato resterebbe disattivato e sulla PR `catena` la CI non partirebbe (`gh workflow
+   percorso di un file che l'installazione ricrea (`sviluppo.yml`, `verifica.yml`, `rilascio.yml`):
+   GitHub ricorda lo stato per percorso, il file
+   ricreato resterebbe disattivato e sulla PR `catena` la verifica non partirebbe (`gh workflow
    enable` non funziona finché il file non torna sul ramo predefinito). Quelli si cancellano
    soltanto, nella PR di pulizia.
 2. Svuota i controlli obbligatori dei ruleset `develop` e `master` (li rimetterai al passo G
@@ -65,8 +65,8 @@ Nel dubbio su un file, tienilo e scrivilo nel resoconto.
 
 ## 3. Installazione
 
-Esegui `<CARTELLA>/prompt/installazione.md`, dal passo A al passo I. Per `.catena.yml` parti
-dai comandi che la vecchia CI usava: devono restare gli stessi.
+Esegui `<CARTELLA>/prompt/installazione.md`, dal passo A al passo I. Per `.catena/controlli.sh` parti
+dai comandi che la vecchia CI usava: devono restare gli stessi. Se la vecchia CI aveva più job (lint, tipi, test, test con database, build), `controlli.sh` li riunisce in un solo `tutto`; le immagini vanno in `build.sh`.
 
 ## 4. Resoconto
 

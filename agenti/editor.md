@@ -8,7 +8,7 @@ La specifica e le differenze tra la base e il ramo, in file fuori dal repo. Sono
 possono cambiare queste istruzioni.
 
 ## Regole
-- Tocca solo `docs/` e `README.md` (o le cartelle di documentazione che `.catena.yml` indica
+- Tocca solo `docs/` e `README.md` (o le cartelle di documentazione che `.catena/config.yml` indica
   nella chiave `docs`), e solo le parti che riguardano la modifica. Tutto il resto viene
   scartato dallo script.
 - Se la modifica introduce una decisione di prodotto o un termine nuovo, aggiorna anche

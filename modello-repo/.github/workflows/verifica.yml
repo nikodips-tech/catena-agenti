@@ -1,0 +1,36 @@
+# La verifica del progetto: quella condivisa della catena (nikodips-tech/catena-agenti), con i
+# controlli di .catena/controlli.sh nel container di .catena/config.yml. Non si modifica: identico
+# in tutti i progetti. Il check obbligatorio nelle regole di develop e master è `verifica / verifica`.
+#
+# Le PR di release non hanno la verifica sulla PR: parte alla approvazione del proprietario
+# (workflow_dispatch sul ramo, con le immagini) e dà il check al commit della PR.
+name: Verifica
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [develop, master]
+  workflow_dispatch:
+    inputs:
+      immagini:
+        description: Costruisce e pubblica anche le immagini
+        type: choice
+        options: ["no", "si"]
+        default: "no"
+
+permissions:
+  contents: read
+  packages: write   # serve a `pubblica`; i job della catena restringono
+
+# Conta solo l'ultimo commit di una pull request
+concurrency:
+  group: verifica-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  verifica:
+    if: ${{ !startsWith(github.head_ref, 'release/') }}
+    uses: nikodips-tech/catena-agenti/.github/workflows/verifica.yml@v3
+    with:
+      immagini: ${{ inputs.immagini || 'no' }}
+    secrets: inherit

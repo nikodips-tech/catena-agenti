@@ -12,7 +12,7 @@ alcuni consigli, o in un altro modo, fai così.
 
 ## Regole
 - Modifica solo i file che i consigli approvati nominano, tra `CLAUDE.md`, `.claude/`,
-  `.catena.yml`, `docs/` e `README.md`. Mai `.github/`, mai file `.env`, mai il codice
+  `.catena/config.yml`, `docs/` e `README.md`. Mai `.github/`, mai file `.env`, mai il codice
   dell'app.
 - Aggiungi o cambia il testo indicato, nello stile del file: niente riscritture, niente
   altro. Se un consiglio non si applica come scritto (il file non esiste, il testo c'è già),

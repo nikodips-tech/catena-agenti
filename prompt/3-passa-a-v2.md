@@ -1,5 +1,7 @@
 # Passare un progetto da v1 a v2
 
+> Chi parte da zero oggi passa direttamente alla v3: `4-passa-a-v3.md`.
+
 Per un progetto che usa già la catena con `@v1` e va portato alla `@v2`. Sessione aperta nella
 cartella del repository, **un progetto per sessione**.
 
@@ -20,7 +22,7 @@ Leggi prima `<CARTELLA>/prompt/regole-sessione.md`, poi `<CARTELLA>/docs/specifi
 - Gli altri workflow del modello (`ci.yml`, `release.yml`, `tag-master.yml`, `in-develop.yml`):
   stessi nomi, solo `@v1` → `@v2`.
 - `.claude/skills/catena/SKILL.md`: dal modello (`--branch v2`).
-- `.catena.yml`: le chiavi nuove, da `<CARTELLA>/docs/configurazione.md`:
+- `.catena/config.yml`: le chiavi nuove, da `<CARTELLA>/docs/configurazione.md`:
   - `aggiorna`: il comando che aggiorna le dipendenze e riallinea il lock (npm:
     `npm install --no-audit --no-fund`; composer: `composer update --no-interaction
     --no-scripts --minimal-changes`). Il developer ora cambia da solo le dipendenze.

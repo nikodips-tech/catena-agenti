@@ -1,12 +1,12 @@
 # I prompt da incollare in Claude Code
 
-Tre prompt per i progetti, uno per il repository della catena. Ognuno in una **nuova
+Quattro prompt per i progetti, uno per il repository della catena. Ognuno in una **nuova
 sessione** di Claude Code. Sostituisci `<CARTELLA>` con il percorso di una copia locale della
 catena (clone o cartella estratta), che serve solo per leggere i documenti: i progetti usano
 la catena da GitHub.
 
-Tutti leggono prima `regole-sessione.md`; i due prompt dei progetti eseguono poi
-`installazione.md`, che è uguale per entrambi. Alla fine di ogni prompt il resoconto.
+Tutti leggono prima `regole-sessione.md`; i prompt 1 e 2 eseguono poi
+`installazione.md`, che è uguale per entrambi (installano la v3). Alla fine di ogni prompt il resoconto.
 
 ## 1. Un repository nuovo
 
@@ -33,6 +33,17 @@ Un repository che usa già la catena con `@v1`. Sessione aperta **nella cartella
 
 ```
 Leggi <CARTELLA>/prompt/3-passa-a-v2.md ed eseguilo in questo repository. La cartella della catena è <CARTELLA>.
+```
+
+## 4. Un progetto che passa da v2 a v3
+
+Un repository che usa già la catena con `@v2`: la cartella `.catena/` con gli script dei
+controlli (e, se serve, di build e deploy), i tre workflow nuovi, un solo check
+(`verifica / verifica`). Regole dei rami ed environment cambiano solo con il via del
+proprietario. Sessione aperta **nella cartella del repository**:
+
+```
+Leggi <CARTELLA>/prompt/4-passa-a-v3.md ed eseguilo in questo repository. La cartella della catena è <CARTELLA>.
 ```
 
 ## 0. Pubblicare la catena (una volta sola)

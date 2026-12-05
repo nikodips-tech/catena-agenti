@@ -4,14 +4,18 @@
 
 ## Comandi
 
-<Come li lancia il progetto, container compreso. Devono coincidere con `.catena.yml`.>
+<I comandi come si lanciano nel container dei controlli (`container` di `.catena/config.yml`),
+dalla radice del repository: la catena li esegue lì con `esegui.sh`. Anche quelli mirati, per
+un solo file o una sola app. La suite completa è `.catena/controlli.sh`.>
 
 ```bash
-docker compose exec app npm run lint
-docker compose exec app npm run format:check
-docker compose exec app npm run typecheck
-docker compose exec app npm run test
+cd app && npm run lint
+cd app && npm run typecheck
+cd app && npm test                      # tutti
+cd app && npx vitest run server/foo     # mirato
 ```
+
+In locale: gli stessi dentro il container (`docker compose exec app …`).
 
 ## Rami
 
@@ -28,7 +32,7 @@ docker compose exec app npm run test
 - Non collegarsi ai server (ssh, scp).
 - Non leggere né scrivere segreti e file `.env` veri (solo i `.example`).
 - Chiedere prima di: modifiche al database che cancellano o trasformano dati; modifiche a
-  `.github/workflows`; modifiche a `CLAUDE.md`, `.claude/` e `.catena.yml`.
+  `.github/workflows`; modifiche a `CLAUDE.md`, `.claude/` e `.catena/`.
 
 ## Due corsie per le modifiche
 

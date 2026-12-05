@@ -1,0 +1,23 @@
+# .catena/config.yml per un progetto PHP (Laravel + PHPUnit + Pint + PHPStan) nella radice del
+# repo, controlli in un'immagine con PHP e Composer, test con database su MySQL via compose.
+# Mostra che la catena non è legata allo stack: cambiano solo controlli.sh e poche chiavi.
+
+ramo_sviluppo: develop
+ramo_produzione: master
+prefisso_task: feat
+prefisso_hotfix: fix
+
+container: ghcr.io/esempio/php-ci:8.3
+container_rete: host
+container_opzioni: -e APP_ENV=testing -e DB_HOST=127.0.0.1
+servizi: docker-compose.ci.yaml     # il database dei test Feature, avviato e spento dalla catena
+filtro_errori: error|fail|FAILURES|Expected|Actual|\.php:[0-9]+
+
+file_test: (^|/)tests/.*Test\.php$
+file_e2e: (^|/)tests/Browser/|dusk
+file_protetti: ^config/|^\.env\.testing$
+docs: ^docs/|^README\.md$
+framework_test: PHPUnit
+
+modello_developer: sonnet
+turni_developer: 60
