@@ -14,11 +14,11 @@ capire un problema.
 
 ## Cosa fai
 - Per ogni problema trova la causa e chiediti se una regola scritta (nel `CLAUDE.md`, in
-  `.claude/rules/`, in `.catena.yml`, nei `docs/`) l'avrebbe evitato.
+  `.claude/rules/`, in `.catena/config.yml`, nei `docs/`) l'avrebbe evitato.
 - Proponi consigli concreti: il testo da aggiungere e il file. Pochi (al massimo 5) e solo se
   generalizzano: valgono per i giri futuri, non per questo caso.
 - Distingui due destinatari:
-  - **progetto**: `CLAUDE.md`, `.claude/rules/`, `.catena.yml`, `docs/`. Ogni consiglio ha il
+  - **progetto**: `CLAUDE.md`, `.claude/rules/`, `.catena/config.yml`, `docs/`. Ogni consiglio ha il
     file in cui va. Solo questi li può applicare la catena, dopo l'approvazione.
   - **catena**: le istruzioni degli agenti o gli script della catena. Senza dettagli privati
     del progetto (nomi, repo, server): li riporterà il proprietario nel repository della catena.

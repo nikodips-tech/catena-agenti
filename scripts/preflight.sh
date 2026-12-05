@@ -66,22 +66,30 @@ fi
 # campo è visibile solo agli amministratori. Lo verifica l'installazione (prompt/installazione.md)
 
 if [ ! -f "$CONFIG" ]; then
-  problemi+=("Manca \`.catena.yml\` nella radice di \`$RAMO_SVILUPPO\` (docs/configurazione.md)")
+  problemi+=("Manca \`.catena/config.yml\` nella radice di \`$RAMO_SVILUPPO\` (docs/configurazione.md)")
 else
-  [ -n "$(cfg lint)$(cfg tipi)$(cfg test)" ] || problemi+=("\`.catena.yml\` non configura nessun controllo (lint, tipi, test)")
+  [ -n "$(cfg container)" ] || problemi+=("\`.catena/config.yml\` non ha la chiave \`container\`: i controlli girano solo nel container")
   # La cache sta nel checkout: se git non la ignora, la raccolta la committa
   for p in $(cfg cache); do
-    git -C "$REPO_DIR" check-ignore -q "$(cfg cartella .)/$p/x" \
+    git -C "$REPO_DIR" check-ignore -q "$p/x" \
       || problemi+=("La cartella di cache \`$p\` (chiave \`cache\`) non è in \`.gitignore\`")
   done
 fi
+[ -f "$REPO_DIR/.catena/controlli.sh" ] || problemi+=("Manca \`.catena/controlli.sh\` (il contratto è in docs/configurazione.md)")
 
 if [ "$PIATTAFORMA" = github ]; then
-  ci=$(cfg ci_nome CI)
-  grep -lE "^name:[[:space:]]*['\"]?$ci['\"]?[[:space:]]*$" "$REPO_DIR"/.github/workflows/*.yml > /dev/null 2>&1 \
-    || problemi+=("Nessun workflow in \`.github/workflows\` si chiama \`$ci\` (chiave \`ci_nome\` di .catena.yml): l'unione non saprebbe quando la CI finisce")
+  # I tre workflow del progetto sono quelli del modello, senza modifiche
+  for w in sviluppo.yml verifica.yml rilascio.yml; do
+    if [ ! -f "$REPO_DIR/.github/workflows/$w" ]; then
+      problemi+=("Manca \`.github/workflows/$w\`: ricopialo da \`modello-repo/.github/workflows/\` della catena")
+    elif ! cmp -s "$REPO_DIR/.github/workflows/$w" "$CATENA/modello-repo/.github/workflows/$w"; then
+      problemi+=("\`.github/workflows/$w\` è diverso dal modello della catena: ricopialo da \`modello-repo/.github/workflows/\`")
+    fi
+  done
   obbligatori=$(pf_controlli_obbligatori "$RAMO_SVILUPPO" | paste -sd, - || true)
   log "controlli obbligatori su $RAMO_SVILUPPO: ${obbligatori:-nessuno}"
+  grep -qxF 'verifica / verifica' <<< "$(pf_controlli_obbligatori "$RAMO_SVILUPPO" || true)" \
+    || problemi+=("Il check obbligatorio su \`$RAMO_SVILUPPO\` deve contenere \`verifica / verifica\` (attuali: ${obbligatori:-nessuno})")
 fi
 
 if [ "${#problemi[@]}" -gt 0 ]; then

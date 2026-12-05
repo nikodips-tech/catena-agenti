@@ -19,7 +19,7 @@ TMP_BASE=${RUNNER_TEMP:-${TMPDIR:-/tmp}}
 ESITO_DIR=${ESITO_DIR:-$TMP_BASE/esito}
 CONTESTO=${CONTESTO:-$TMP_BASE/contesto}
 LOG_DIR=${LOG_DIR:-$TMP_BASE/catena-log}
-CONFIG=${CATENA_CONFIG:-$REPO_DIR/.catena.yml}
+CONFIG=${CATENA_CONFIG:-$REPO_DIR/.catena/config.yml}
 
 # Titoli dei commenti che fanno da stato
 T_SPECIFICA="## Specifica"
@@ -51,7 +51,7 @@ MAX_DOMANDE=2          # domande del developer al team leader per sottotask
 MAX_RIPARAZIONI=1      # riparazioni dopo una CI rossa
 
 # ---------------------------------------------------------------- configurazione
-# cfg <chiave> [predefinito]: un valore da .catena.yml (file piatto, una chiave per riga)
+# cfg <chiave> [predefinito]: un valore da .catena/config.yml (file piatto, una chiave per riga)
 cfg() {
   local v=""
   if [ -f "$CONFIG" ]; then
@@ -65,12 +65,13 @@ RAMO_PRODUZIONE=$(cfg ramo_produzione master)
 RE_TEST=$(cfg file_test '\.(test|spec)\.[^/]+$')
 RE_E2E=$(cfg file_e2e '(^|/)(e2e|e2e-screenshots)/|playwright\.config|\.e2e\.')
 # File che nessun agente può toccare: catena, istruzioni di Claude, segreti, più quelli del progetto
-RE_PROTETTI='^(\.github/|\.gitlab-ci|\.gitlab/|\.claude/)|(^|/)CLAUDE\.md$|(^|/)\.catena\.yml$|(^|/)\.env($|\.(?!example$))'
+RE_PROTETTI='^(\.github/|\.gitlab-ci|\.gitlab/|\.claude/)|(^|/)CLAUDE\.md$|^\.catena/|(^|/)\.env($|\.(?!example$))'
 [ -z "$(cfg file_protetti)" ] || RE_PROTETTI="$RE_PROTETTI|$(cfg file_protetti)"
 RE_DOCS=$(cfg docs '^docs/|^README\.md$')
 # File che la retrospettiva approvata può modificare (applica); mai .github/ né .env
-RE_APPLICA='(^|/)CLAUDE\.md$|^\.claude/|^\.catena\.yml$|^docs/|^README\.md$'
-WORKFLOW_CATENA=$(cfg workflow_catena catena.yml)
+RE_APPLICA='(^|/)CLAUDE\.md$|^\.claude/|^\.catena/config\.yml$|^docs/|^README\.md$'
+WORKFLOW_CATENA=sviluppo.yml
+WORKFLOW_VERIFICA=verifica.yml
 # unione: l'issue si chiude quando la PR entra nella base; produzione: entrata in develop
 # resta aperta con `in-develop` e la chiude il rilascio (tag-master del progetto)
 CHIUDI_ISSUE=$(cfg chiudi_issue unione)
@@ -79,6 +80,13 @@ CHIUDI_ISSUE=$(cfg chiudi_issue unione)
 avviso() { echo "::warning::$*" >&2; }
 errore() { echo "::error::$*" >&2; }
 log() { echo "[catena] $*" >&2; }
+
+# staging_enabled: vero se lo staging è acceso (la variabile CATENA_STAGING, se c'è, vale al posto
+# della chiave `staging`)
+staging_enabled() {
+  local v; v=$(pf_variabile CATENA_STAGING)
+  [ "${v:-$(cfg staging no)}" = si ]
+}
 
 # ha <lista separata da spazi> <voce>
 ha() { [[ " $1 " == *" $2 "* ]]; }
@@ -224,18 +232,22 @@ SOTTOTASK_VALIDI='all(.[]; (.titolo | type) == "string" and (.titolo | length) >
   and ((.test // true) | type) == "boolean"
   and ((.test_bloccati // []) | type) == "array" and all((.test_bloccati // [])[]; type == "string" and length > 0))'
 
-# esegui <comando shell>: nella `cartella` del progetto, nel `container` se configurato
-# (controlli.sh)
+# esegui <comando shell>: sempre nel `container` di config.yml, con il repository intero
+# montato in /lavoro (cwd /lavoro)
 esegui() {
-  local cartella container
-  cartella=$(cfg cartella .); container=$(cfg container)
-  if [ -n "$container" ]; then
-    # shellcheck disable=SC2046
-    docker run --rm --network "$(cfg container_rete host)" -e NO_COLOR=1 -e FORCE_COLOR=0 -e CI=1 $(cfg container_opzioni) \
-      -v "$REPO_DIR/$cartella:/lavoro" -w /lavoro "$container" sh -c "$1"
-  else
-    (cd "$REPO_DIR/$cartella" && NO_COLOR=1 FORCE_COLOR=0 CI=1 sh -c "$1")
-  fi
+  local container; container=$(cfg container)
+  [ -n "$container" ] || { errore "manca la chiave \`container\` in .catena/config.yml: i controlli girano solo nel container"; return 1; }
+  # shellcheck disable=SC2046
+  docker run --rm --network "$(cfg container_rete host)" -e NO_COLOR=1 -e FORCE_COLOR=0 -e CI=1 $(cfg container_opzioni) \
+    -v "$REPO_DIR:/lavoro" -w /lavoro "$container" sh -c "$1"
+}
+
+# chown_cambiati: nel container i file li scrive root; quelli cambiati tornano all'utente del runner
+chown_cambiati() {
+  local container changed; container=$(cfg container)
+  [ -n "$container" ] || return 0
+  mapfile -t changed < <(git -C "$REPO_DIR" status --porcelain | cut -c4-)
+  [ "${#changed[@]}" -eq 0 ] || docker run --rm -v "$REPO_DIR:/r" -w /r "$container" chown "$(id -u):$(id -g)" -- "${changed[@]}" > /dev/null 2>&1 || true
 }
 
 # ---------------------------------------------------------------- turni

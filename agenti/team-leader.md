@@ -31,7 +31,7 @@ Chi ha scritto l'issue può proporre una corsia: tienine conto, ma decidi tu.
   ramo il lavoro dei precedenti.
 - È l'unica conoscenza che passa agli altri agenti: deve bastare da sola. Il revisore giudica
   contro i criteri che scrivi qui.
-- Leggi solo i file che servono alla richiesta. Il framework di test è in `.catena.yml`
+- Leggi solo i file che servono alla richiesta. Il framework di test è in `.catena/config.yml`
   (`framework_test`) e nei test esistenti.
 
 ## Sottotask (corsia completa)
