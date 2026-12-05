@@ -1,0 +1,501 @@
+# Il rilascio dei progetti, riutilizzabile (workflow_call), niente Claude: lo chiama il wrapper
+# rilascio.yml di ogni progetto (modello-repo/.github/workflows/rilascio.yml) con `evento`:
+#   sviluppo      push in develop: release (PR release/x.y.z), cache delle dipendenze, staging
+#   master        push in master: tag, issue chiuse, riporto in develop, poi la release rimessa in pari
+#   tag           push di un tag x.y.z: immagini con il tag `x.y.z` e `deploy.sh produzione`
+#   approvazione  revisione approvata: verifica con le immagini sul ramo della release o dell'hotfix
+#   manuale       azione staging-accendi | staging-spegni | produzione (con `versione`)
+# I permessi li dà il wrapper e qui si restringono per job. `build.sh` gira senza token che
+# scrivono e senza segreti; la pubblicazione non esegue niente del progetto; `deploy.sh` ha
+# l'environment ma non costruisce. Lo staging di un push nuovo ferma quello di prima.
+name: Catena rilascio
+
+on:
+  workflow_call:
+    inputs:
+      evento:
+        description: sviluppo | master | tag | approvazione | manuale
+        type: string
+        required: true
+      azione:
+        description: Per `manuale`, staging-accendi | staging-spegni | produzione
+        type: string
+        default: ""
+      versione:
+        description: x.y.z, per `tag` e per la produzione a mano
+        type: string
+        default: ""
+      catena_repo:
+        description: Repository della catena da cui leggere gli script
+        type: string
+        default: nikodips-tech/catena-agenti
+    secrets:
+      AGENTI_APP_KEY:
+        required: false
+      CATENA_TOKEN:
+        description: Solo se il repository della catena è privato
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  CATENA: ${{ github.workspace }}/catena
+  REPO_DIR: ${{ github.workspace }}/repo
+  GH_REPO: ${{ github.repository }}
+  PIATTAFORMA: github
+
+jobs:
+  # ---------------------------------------------------------------- release e tag (con l'App)
+  # Sempre develop, con la sua .catena/config.yml: mai il codice di una feature. Le credenziali
+  # dell'App restano nel checkout: release.sh fa git fetch, che su un repo privato le vuole
+  release:
+    if: inputs.evento == 'sviluppo'
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 10
+    environment: agenti
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    env:
+      EVENTO: ${{ inputs.evento }}
+      PROPRIETARIO: ${{ github.repository_owner }}
+      VARIABILI: ${{ toJSON(vars) }}
+    steps:
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        id: app
+        with:
+          client-id: ${{ vars.AGENTI_CLIENT_ID }}
+          private-key: ${{ secrets.AGENTI_APP_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: read
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.catena_repo }}
+          ref: ${{ job.workflow_sha || 'manca-job.workflow_sha' }}   # runner >= 2.334: mai master per ripiego
+          path: catena
+          token: ${{ secrets.CATENA_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+          path: repo
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+      - name: Release
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_NOME: ${{ steps.app.outputs.app-slug }}
+        run: bash "$CATENA/scripts/rilascio/release.sh"
+
+  # Fine di una release o di un hotfix: tag x.y.z, issue chiuse, riporto in develop. Con l'App:
+  # il push del tag fatto dall'App fa partire il rilascio del progetto, quello del token di
+  # Actions no. Poi la release aperta, se c'è, si rimette in pari
+  tag:
+    if: inputs.evento == 'master'
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 15
+    environment: agenti
+    concurrency:
+      group: tag-master
+      cancel-in-progress: false
+    env:
+      COMMIT: ${{ github.sha }}
+      PROPRIETARIO: ${{ github.repository_owner }}
+      VARIABILI: ${{ toJSON(vars) }}
+    steps:
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        id: app
+        with:
+          client-id: ${{ vars.AGENTI_CLIENT_ID }}
+          private-key: ${{ secrets.AGENTI_APP_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.catena_repo }}
+          ref: ${{ job.workflow_sha || 'manca-job.workflow_sha' }}   # runner >= 2.334: mai master per ripiego
+          path: catena
+          token: ${{ secrets.CATENA_TOKEN || github.token }}
+          persist-credentials: false
+      # Con il token dell'App: il push del tag e la cancellazione del ramo sono suoi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+      - name: Tag, issue, riporto in develop
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_NOME: ${{ steps.app.outputs.app-slug }}
+        run: bash "$CATENA/scripts/rilascio/tag-master.sh"
+      - name: Release rimessa in pari
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_NOME: ${{ steps.app.outputs.app-slug }}
+          EVENTO: dopo-tag
+        run: bash "$CATENA/scripts/rilascio/release.sh"
+
+  # ---------------------------------------------------------------- cache
+  # La verifica non gira più su develop: la cache delle dipendenze la salva qui, dove il codice
+  # è già rivisto, e le PR la leggono
+  cache:
+    if: inputs.evento == 'sviluppo'
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read   # il container su ghcr.io, anche privato (scripts/immagine.sh)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.catena_repo }}
+          ref: ${{ job.workflow_sha || 'manca-job.workflow_sha' }}   # runner >= 2.334: mai master per ripiego
+          path: catena
+          token: ${{ secrets.CATENA_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          persist-credentials: false
+      - id: cache
+        run: bash "$CATENA/scripts/ci/cache.sh"
+      - id: esiste
+        if: steps.cache.outputs.chiave != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.cache.outputs.percorsi }}
+          key: ${{ steps.cache.outputs.chiave }}
+          lookup-only: true
+      - name: Immagine del container
+        if: steps.cache.outputs.chiave != '' && steps.esiste.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$CATENA/scripts/immagine.sh"
+      - name: Dipendenze
+        if: steps.cache.outputs.chiave != '' && steps.esiste.outputs.cache-hit != 'true'
+        run: bash "$CATENA/scripts/controlli.sh" installa
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.cache.outputs.chiave != '' && steps.esiste.outputs.cache-hit != 'true'
+        with:
+          path: ${{ steps.cache.outputs.percorsi }}
+          key: ${{ steps.cache.outputs.chiave }}
+
+  # ---------------------------------------------------------------- staging
+  # Cosa fare: costruire e mettere online, spegnere, o niente. Legge solo git e file
+  staging:
+    if: inputs.evento == 'sviluppo' || (inputs.evento == 'manuale' && startsWith(inputs.azione, 'staging'))
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 10
+    outputs:
+      costruisci: ${{ steps.d.outputs.costruisci }}
+      spegni: ${{ steps.d.outputs.spegni }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.catena_repo }}
+          ref: ${{ job.workflow_sha || 'manca-job.workflow_sha' }}   # runner >= 2.334: mai master per ripiego
+          path: catena
+          token: ${{ secrets.CATENA_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          fetch-depth: 0
+          persist-credentials: false
+      - id: d
+        env:
+          EVENTO: ${{ inputs.evento }}
+          AZIONE: ${{ inputs.azione }}
+          RAMO: ${{ github.ref_name }}
+          PRIMA: ${{ github.event.before }}
+          VARIABILI: ${{ toJSON(vars) }}
+        run: bash "$CATENA/scripts/rilascio/staging.sh"
+
+  # Un push nuovo ferma lo staging di prima (stesso gruppo in tutti i job dello staging)
+  staging-immagini:
+    needs: staging
+    if: needs.staging.outputs.costruisci == 'si'
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 45
+    concurrency:
+      group: staging-${{ github.repository }}
+      cancel-in-progress: true
+    outputs:
+      prodotte: ${{ steps.b.outputs.prodotte }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.catena_repo }}
+          ref: ${{ job.workflow_sha || 'manca-job.workflow_sha' }}   # runner >= 2.334: mai master per ripiego
+          path: catena
+          token: ${{ secrets.CATENA_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          persist-credentials: false
+      - id: b
+        run: bash "$CATENA/scripts/rilascio/immagini.sh"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.b.outputs.prodotte == 'si'
+        with:
+          name: immagini
+          path: ${{ runner.temp }}/immagini
+          retention-days: 3
+          overwrite: true
+
+  staging-pubblica:
+    needs: staging-immagini
+    if: needs.staging-immagini.outputs.prodotte == 'si'
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 20
+    concurrency:
+      group: staging-${{ github.repository }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      riferimenti: ${{ steps.p.outputs.riferimenti }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.catena_repo }}
+          ref: ${{ job.workflow_sha || 'manca-job.workflow_sha' }}   # runner >= 2.334: mai master per ripiego
+          path: catena
+          token: ${{ secrets.CATENA_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: immagini
+          path: ${{ runner.temp }}/immagini
+      - id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "riferimenti<<FINE"
+            bash "$CATENA/scripts/rilascio/pubblica.sh" "$RUNNER_TEMP/immagini" "sha-$GITHUB_SHA"
+            echo "FINE"
+          } >> "$GITHUB_OUTPUT"
+
+  # deploy.sh è del progetto, ma su develop (o master): codice già rivisto
+  staging-deploy:
+    needs: [staging, staging-immagini, staging-pubblica]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      needs.staging.outputs.costruisci == 'si'
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER_DEPLOY || vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 30
+    environment: staging
+    concurrency:
+      group: staging-${{ github.repository }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Deploy dello staging
+        env:
+          IMMAGINI: ${{ needs.staging-pubblica.outputs.riferimenti }}
+        run: bash .catena/deploy.sh staging "sha-$GITHUB_SHA"
+
+  staging-spegni:
+    needs: staging
+    if: needs.staging.outputs.spegni == 'si'
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER_DEPLOY || vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 15
+    environment: staging
+    concurrency:
+      group: staging-${{ github.repository }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Spegni lo staging
+        run: bash .catena/deploy.sh spegni staging
+
+  # ---------------------------------------------------------------- produzione
+  # Quali immagini servono: quelle della verifica della release (sha-<testa della release>)
+  # o, se mancano, quelle da costruire dal commit del tag. Non esegue niente del progetto
+  prod-prepara:
+    if: inputs.evento == 'tag' || (inputs.evento == 'manuale' && inputs.azione == 'produzione')
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      deploy: ${{ steps.p.outputs.deploy }}
+      build: ${{ steps.p.outputs.build }}
+      testa: ${{ steps.p.outputs.testa }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.catena_repo }}
+          ref: ${{ job.workflow_sha || 'manca-job.workflow_sha' }}   # runner >= 2.334: mai master per ripiego
+          path: catena
+          token: ${{ secrets.CATENA_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.versione }}
+          path: repo
+          fetch-depth: 0
+          persist-credentials: false
+      - id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSIONE: ${{ inputs.versione }}
+        run: bash "$CATENA/scripts/rilascio/produzione.sh" prepara
+
+  prod-immagini:
+    needs: prod-prepara
+    if: needs.prod-prepara.outputs.build == 'si'
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 45
+    outputs:
+      prodotte: ${{ steps.b.outputs.prodotte }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.catena_repo }}
+          ref: ${{ job.workflow_sha || 'manca-job.workflow_sha' }}   # runner >= 2.334: mai master per ripiego
+          path: catena
+          token: ${{ secrets.CATENA_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.versione }}
+          path: repo
+          persist-credentials: false
+      - id: b
+        run: bash "$CATENA/scripts/rilascio/immagini.sh"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.b.outputs.prodotte == 'si'
+        with:
+          name: immagini
+          path: ${{ runner.temp }}/immagini
+          retention-days: 3
+          overwrite: true
+
+  prod-pubblica:
+    needs: [prod-prepara, prod-immagini]
+    if: needs.prod-immagini.outputs.prodotte == 'si'
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.catena_repo }}
+          ref: ${{ job.workflow_sha || 'manca-job.workflow_sha' }}   # runner >= 2.334: mai master per ripiego
+          path: catena
+          token: ${{ secrets.CATENA_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: immagini
+          path: ${{ runner.temp }}/immagini
+      - name: Pubblica le immagini
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$CATENA/scripts/rilascio/pubblica.sh" "$RUNNER_TEMP/immagini" "sha-${{ needs.prod-prepara.outputs.testa }}"
+
+  # Il tag x.y.z alle immagini, senza ricostruirle
+  prod-promuovi:
+    needs: [prod-prepara, prod-pubblica]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      needs.prod-prepara.outputs.testa != '' &&
+      (needs.prod-prepara.outputs.build == 'no' || needs.prod-pubblica.result == 'success')
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      riferimenti: ${{ steps.p.outputs.riferimenti }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.catena_repo }}
+          ref: ${{ job.workflow_sha || 'manca-job.workflow_sha' }}   # runner >= 2.334: mai master per ripiego
+          path: catena
+          token: ${{ secrets.CATENA_TOKEN || github.token }}
+          persist-credentials: false
+      - id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSIONE: ${{ inputs.versione }}
+          TESTA: ${{ needs.prod-prepara.outputs.testa }}
+          REPO_DIR: ${{ github.workspace }}
+        run: bash "$CATENA/scripts/rilascio/produzione.sh" promuovi
+
+  # deploy.sh è del progetto, ma sul tag, che sta su master: codice già rivisto
+  prod-deploy:
+    needs: [prod-prepara, prod-immagini, prod-pubblica, prod-promuovi]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      needs.prod-prepara.outputs.deploy == 'si'
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER_DEPLOY || vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 30
+    environment: produzione
+    concurrency:
+      group: produzione-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.versione }}
+          persist-credentials: false
+      - name: Deploy in produzione
+        env:
+          IMMAGINI: ${{ needs.prod-promuovi.outputs.riferimenti }}
+          VERSIONE: ${{ inputs.versione }}
+        run: bash .catena/deploy.sh produzione "$VERSIONE"
+
+  # ---------------------------------------------------------------- approvazione
+  # La revisione approvata dal proprietario su una PR di release o di hotfix: parte la verifica
+  # con le immagini sul ramo della PR; a verifica verde l'unione la fa `unione`. Token di
+  # Actions con actions: write (workflow_dispatch è ammesso). Config dalla base, non dal ramo
+  approvazione:
+    if: >-
+      inputs.evento == 'approvazione' && github.event.review.state == 'approved' &&
+      github.event.review.user.login == github.repository_owner
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.catena_repo }}
+          ref: ${{ job.workflow_sha || 'manca-job.workflow_sha' }}   # runner >= 2.334: mai master per ripiego
+          path: catena
+          token: ${{ secrets.CATENA_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          path: repo
+          sparse-checkout: .catena/config.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Verifica con le immagini
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATO: ${{ github.event.review.state }}
+          AUTORE: ${{ github.event.review.user.login }}
+          PROPRIETARIO: ${{ github.repository_owner }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          RAMO: ${{ github.event.pull_request.head.ref }}
+          RAMO_FORK: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'no' || 'si' }}
+        run: bash "$CATENA/scripts/rilascio/approvazione.sh"

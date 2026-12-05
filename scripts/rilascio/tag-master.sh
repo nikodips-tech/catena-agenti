@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Fine di una release o di un hotfix (niente Claude): quello
-# che dal PC fa `git flow release finish`. A ogni push su master, se il commit è il merge di
+# che dal PC fa `git flow release finish`. A ogni push su master (l'unione la fa l'App dopo
+# l'approvazione del proprietario), se il commit è il merge di
 # una PR da release/x.y.z o da un hotfix (hotfix/x.y.z dal PC, hotfix/issue-N della catena:
 # l'ultimo tag più uno sulla patch):
-# - crea il tag x.y.z (il suo push, fatto con l'App, fa partire il rilascio del progetto);
+# - crea il tag x.y.z (il suo push, fatto con l'App, fa partire la produzione in rilascio.yml);
 # - chiude le issue citate nei commit della versione (Closes, Fixes, Resolves o Refs #N) e
 #   toglie loro `in-develop`;
 # - riporta master in develop con una PR (develop è protetto) e ne chiede il merge automatico;

@@ -3,12 +3,13 @@
 # con commit feat o fix non ancora in master crea release/x.y.z dalla testa di develop e la
 # pull request verso master, con le note fatte dai commit; se una release è già aperta la
 # porta alla testa di develop (o la rinumera, se cambia la versione). Dopo un tag-master
-# (EVENTO=workflow_run) rimette in pari solo una release già aperta: stessi commit, numero
+# (EVENTO=dopo-tag, nello stesso run) rimette in pari solo una release già aperta: stessi commit, numero
 # nuovo. Il numero: feat → minor, fix → patch, "!" o BREAKING CHANGE → major. In cima alla PR
 # le migrazioni distruttive (chiave `migrazioni`) e le issue `in-develop` con un commento di
-# una persona senza risposta. Il merge resta del proprietario: è il suo OK al rilascio.
-# Variabili: REPO_DIR (checkout di develop, completo), GH_TOKEN (App), GH_REPO, EVENTO,
-# PROPRIETARIO.
+# una persona senza risposta, e gli indirizzi dello staging se è acceso. Il via al rilascio è
+# l'approvazione del proprietario: poi la verifica e l'unione dell'App (scripts/unione.sh).
+# Variabili: REPO_DIR (checkout completo), GH_TOKEN (App), GH_REPO, EVENTO, VARIABILI (toJSON(vars),
+# per CATENA_STAGING), PROPRIETARIO.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../comune.sh"
 cd "$REPO_DIR" || exit 1
@@ -28,7 +29,7 @@ done
 
 # A ogni push e a mano si parte dalla testa di develop; dopo un tag-master si rimette in pari
 # solo la release già aperta, con i suoi commit e un numero nuovo
-if [ "${EVENTO:-}" = workflow_run ]; then
+if [ "${EVENTO:-}" = dopo-tag ]; then
   [ -n "$aperta" ] || { echo "Nessuna release aperta: niente da rimettere in pari." >> "$riepilogo"; exit 0; }
   origine="origin/$aperta"
 else
@@ -87,7 +88,13 @@ cartella=$(cfg migrazioni)
   correzioni=$(grep -E '^fix(\([^)]*\))?!?:' <<< "$titoli" | sed -E 's/^fix\(([^)]*)\)!?: */- \1: /; s/^fix!?: */- /' || true)
   [ -z "$novita" ] || printf '\n## Novità\n\n%s\n' "$novita"
   [ -z "$correzioni" ] || printf '\n## Correzioni\n\n%s\n' "$correzioni"
-  printf '\nAl merge, tag-master crea il tag `%s`, riporta `%s` in `%s` e rilascia.\n' "$v" "$RAMO_PRODUZIONE" "$RAMO_SVILUPPO"
+  # Gli indirizzi dello staging, se è acceso
+  urls=$(cfg staging_url)
+  if [ -n "$urls" ] && staging_enabled; then
+    printf '\n## Staging\n\n'
+    for u in $urls; do printf -- '- %s\n' "$u"; done
+  fi
+  printf '\nApprova la pull request per rilasciare: parte la verifica, poi la catena la unisce in `%s`, crea il tag `%s`, riporta `%s` in `%s` e mette in produzione.\n' "$RAMO_PRODUZIONE" "$v" "$RAMO_PRODUZIONE" "$RAMO_SVILUPPO"
 } > "$TMP_BASE/corpo-release.md"
 
 # Il ramo della release: sempre una copia di origine, portata avanti senza commit di merge
