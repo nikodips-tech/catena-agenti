@@ -1,5 +1,5 @@
-# Pull request chiusa da una persona, riutilizzabile (workflow_call), niente Claude: ordine
-# sull'issue, ramo cancellato, coda.
+# Pull request chiusa, riutilizzabile (workflow_call), niente Claude: ordine sull'issue, ramo
+# cancellato, coda; se è unita in develop, `in-develop` alle issue che cita (scripts/pr-chiusa.sh).
 name: Catena pull request chiusa
 
 on:
@@ -36,6 +36,7 @@ jobs:
       contents: write
       issues: write
       actions: write
+      pull-requests: read
     env:
       CATENA: ${{ github.workspace }}/catena
       REPO_DIR: ${{ github.workspace }}/repo
@@ -60,7 +61,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: repo
-          sparse-checkout: .catena.yml
+          sparse-checkout: .catena/config.yml
           sparse-checkout-cone-mode: false
 
       - run: bash "$CATENA/scripts/pr-chiusa.sh"

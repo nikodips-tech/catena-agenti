@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # CI, job `migrazioni`: le istruzioni distruttive nelle migrazioni nuove (chiave
-# `migrazioni` di .catena.yml: in un hotfix bloccano, altrove si elencano) e i test
+# `migrazioni` di .catena/config.yml: in un hotfix bloccano, altrove si elencano) e i test
 # indeboliti (spenti: bloccano; tolti: si segnalano), sui file di test di `file_test`.
 # Variabili: BASE (la base della PR), RAMO (il ramo della PR).
 set -uo pipefail
@@ -12,7 +12,7 @@ esito=0
 
 cartella=$(cfg migrazioni)
 if [ -z "$cartella" ]; then
-  echo "Nessuna cartella di migrazioni in .catena.yml." >> "$riepilogo"
+  echo "Nessuna cartella di migrazioni in .catena/config.yml." >> "$riepilogo"
 else
   # Se lo script si rompe il controllo è rosso: meglio un falso allarme che un DROP non visto
   if ! trovate=$(bash "$CATENA/scripts/ci/migrazioni-distruttive.sh" "$base" HEAD "$cartella"); then
