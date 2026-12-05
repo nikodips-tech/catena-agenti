@@ -1,0 +1,30 @@
+# Configurazione della catena di agenti per questo progetto (docs/configurazione.md della
+# catena). File piatto: una chiave per riga. Lo cambia solo il proprietario.
+# I comandi dei controlli stanno in .catena/controlli.sh, che gira nel `container`.
+
+ramo_sviluppo: develop
+ramo_produzione: master
+prefisso_task: feat
+prefisso_hotfix: fix
+chiudi_issue: unione                 # unione | produzione (aperta con in-develop fino al rilascio)
+
+container: node:22-alpine            # obbligatorio: i controlli girano qui, con il repository in /lavoro
+container_rete: host
+servizi:                             # file compose avviato prima dei controlli e spento dopo (es. docker-compose.ci.yaml)
+cache:                               # cartelle delle dipendenze da tenere in cache (es. node_modules)
+cache_chiave:                        # file che ne cambiano la chiave (es. package-lock.json)
+
+migrazioni:                          # cartella delle migrazioni SQL, vuoto se non ce ne sono
+
+file_test: \.(test|spec)\.[^/]+$
+file_e2e: (^|/)(e2e|e2e-screenshots)/|playwright\.config|\.e2e\.
+file_protetti:
+docs: ^docs/|^README\.md$
+framework_test: Vitest
+
+guardiano_minuti: 90
+retrospettiva: si                    # si | no: consigli dopo i giri con problemi (docs/configurazione.md)
+
+# Staging (serve .catena/deploy.sh): si | no; la variabile del repository CATENA_STAGING, se c'è, vale al suo posto
+# staging: no
+# staging_url: https://staging.esempio.it   # indirizzi separati da spazio, nella PR di release

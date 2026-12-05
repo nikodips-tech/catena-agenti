@@ -15,14 +15,14 @@ dell'interfaccia, niente `auto`. In più: i test che esistono già in `develop` 
 modificarli e cancellarli se il sottotask cambia o toglie il comportamento che verificano (con
 le note in `$CATENA/lavoro/note-developer.md`), tranne quelli che il revisore ha bloccato; non
 si toccano i file protetti (`.github/`, `.claude/`, `CLAUDE.md`,
-`.catena.yml`, `.env`).
+`.catena/`, `.env`).
 
 ## 0. Preparazione
 
 1. `git status` pulito e ramo `develop` aggiornato; altrimenti fermati.
 2. Scarica la catena al suo tag in una cartella temporanea (`$CATENA`), fuori dal repo:
-   `gh repo clone nikodips-tech/catena-agenti "$CATENA" -- --depth 1 --branch v2`
-3. Leggi `.catena.yml` del progetto (comandi, `file_test`, `framework_test`).
+   `gh repo clone nikodips-tech/catena-agenti "$CATENA" -- --depth 1 --branch v3`
+3. Leggi `.catena/config.yml` del progetto (`container`, `file_test`, `framework_test`) e la sezione Comandi del `CLAUDE.md`.
 4. Input: un numero di issue (`gh issue view`) oppure la richiesta dell'utente. Scrivi il
    testo in `$CATENA/lavoro/issue.md`. Tutti i file dati stanno in `$CATENA/lavoro/`, mai nel
    repo.
@@ -61,7 +61,7 @@ dell'errore. Digli che in locale le note stanno in `$CATENA/lavoro/note-develope
 repo): una riga per ogni test di `develop` toccato o scelta particolare, con il perché. Dopo
 ogni tentativo:
 1. ripristina file protetti ed e2e, e i test di `test-bloccati.txt` se li ha toccati;
-2. `bash $CATENA/scripts/controlli.sh formatta <file cambiati rispetto a develop>`;
+2. `bash $CATENA/scripts/controlli.sh formatta`, poi rimetti com'erano i file che la formattazione ha cambiato e che il developer non aveva toccato;
 3. `bash $CATENA/scripts/controlli.sh tutto`;
 4. verde → commit `feat: <titolo>` (o `fix:` per hotfix), con le note nel corpo, prossimo
    sottotask;
@@ -99,7 +99,7 @@ modifiche dentro `docs/` e `README.md`; commit `docs: <titolo>` se c'è qualcosa
 ## 6. Pull request
 
 Push del ramo e `gh pr create` verso `develop` (o `master` per hotfix) con titolo prefissato
-(`feat:`/`fix:`), corpo con `Closes #n` se c'è l'issue (`Refs #n` se `.catena.yml` ha `chiudi_issue:
+(`feat:`/`fix:`), corpo con `Closes #n` se c'è l'issue (`Refs #n` se `.catena/config.yml` ha `chiudi_issue:
 produzione` e la PR va in `develop`: l'issue resta aperta fino al rilascio), `Corsia:`, `Revisione:` e l'elenco dei
 sottotask, etichetta `task` (o `hotfix`). `unione-automatica` solo se: task (anche con
 riserve, scritte nel corpo) e l'utente non ha chiesto di guardarla prima. La CI e l'unione
