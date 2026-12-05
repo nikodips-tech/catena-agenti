@@ -290,7 +290,7 @@ jobs:
       needs.staging.outputs.costruisci == 'si'
     runs-on: ${{ fromJSON(vars.CATENA_RUNNER_DEPLOY || vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 30
-    environment: staging
+    environment: ${{ vars.CATENA_ENV_STAGING || 'staging' }}
     concurrency:
       group: staging-${{ github.repository }}
       cancel-in-progress: true
@@ -308,7 +308,7 @@ jobs:
     if: needs.staging.outputs.spegni == 'si'
     runs-on: ${{ fromJSON(vars.CATENA_RUNNER_DEPLOY || vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 15
-    environment: staging
+    environment: ${{ vars.CATENA_ENV_STAGING || 'staging' }}
     concurrency:
       group: staging-${{ github.repository }}
       cancel-in-progress: true
@@ -446,7 +446,7 @@ jobs:
       needs.prod-prepara.outputs.deploy == 'si'
     runs-on: ${{ fromJSON(vars.CATENA_RUNNER_DEPLOY || vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 30
-    environment: produzione
+    environment: ${{ vars.CATENA_ENV_PRODUZIONE || 'produzione' }}
     concurrency:
       group: produzione-${{ github.repository }}
       cancel-in-progress: false

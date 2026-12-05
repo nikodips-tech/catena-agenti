@@ -47,6 +47,7 @@ un amministratore.
 | Workflow possono aprire PR | Settings → Actions → General | "Allow GitHub Actions to create and approve pull requests" |
 | Auto-merge | Settings → General → Pull Requests | "Allow auto-merge": lo usa il riporto di master in develop dopo un tag |
 | Runner di deploy (facoltativo) | Settings → Variables → Actions | `CATENA_RUNNER_DEPLOY` (`docs/runner.md`) |
+| Nomi degli environment (facoltativi) | Settings → Variables → Actions | `CATENA_ENV_STAGING`, `CATENA_ENV_PRODUZIONE`: se il progetto ha già environment con altri nomi (es. `production`), senza ricrearli |
 | Environment del deploy | Settings → Environments | `staging` e `produzione`, con le chiavi di `deploy.sh` (sotto) |
 | Configurazione | radice di `develop` | la cartella `.catena/` (`config.yml`, `controlli.sh`, e se serve `build.sh` e `deploy.sh`) |
 | Workflow | `.github/workflows/` | `sviluppo.yml`, `verifica.yml`, `rilascio.yml` di `modello-repo/`, identici in tutti i progetti (il preflight segnala se differiscono) |
