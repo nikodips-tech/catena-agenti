@@ -2,8 +2,8 @@
 # controlli di .catena/controlli.sh nel container di .catena/config.yml. Non si modifica: identico
 # in tutti i progetti. Il check obbligatorio nelle regole di develop e master è `verifica / verifica`.
 #
-# Le PR di release non hanno la verifica sulla PR: parte alla approvazione del proprietario
-# (workflow_dispatch sul ramo, con le immagini) e dà il check al commit della PR.
+# Le PR di release non hanno la verifica sulla PR: parte all'approvazione del proprietario,
+# dentro rilascio.yml (job `verifica`, con le immagini), e dà il check alla PR.
 name: Verifica
 
 on:

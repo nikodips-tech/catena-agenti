@@ -34,12 +34,16 @@ Per il proprietario il rilascio è **approvare la PR** (di release o di hotfix),
 "Merge".
 
 1. L'approvazione del proprietario (stato `approved`, PR dello stesso repository, base master,
-   ramo `release/*` o `hotfix/*`) lancia la verifica sul ramo, con le immagini
-   (`scripts/rilascio/approvazione.sh`). Le approvazioni di altri, o su altri rami, si ignorano.
-2. La verifica controlla il commit esatto della PR e dà il check `verifica / verifica`. Se il
-   progetto ha `build.sh`, costruisce le immagini e le pubblica nel registry con il tag
-   `sha-<commit>`.
-3. Verde: `unione` unisce in master con un **merge commit**, solo se il proprietario ha
+   ramo `release/*` o `hotfix/*`) fa partire, nel `rilascio.yml` del progetto, il job `verifica`
+   con le immagini. Le approvazioni di altri, o su altri rami, si ignorano.
+2. La verifica gira dentro l'evento della PR (`pull_request_review`): controlla il merge della
+   PR in master e dà alla PR il check `verifica / verifica`. Se il progetto ha `build.sh`,
+   costruisce le immagini dalla testa della PR e le pubblica nel registry con il tag
+   `sha-<testa>`. Una verifica avviata a mano sul ramo (`workflow_dispatch`) non basterebbe:
+   GitHub non conta i suoi check per la PR, e le corse avviate dal token di Actions non fanno
+   partire altri workflow.
+3. Nella stessa corsa, dopo la verifica, il job `unione` (`master: si`: è l'unico che unisce in
+   master). Verde: unisce in master con un **merge commit**, solo se il proprietario ha
    approvato **l'ultimo commit** della PR e master è antenato della sua testa (altrimenti lo
    scrive sulla PR: va riportato prima). Rossa: arriva la segnalazione e master resta com'è.
    Un commit nuovo sulla PR annulla l'approvazione: va rifatta.

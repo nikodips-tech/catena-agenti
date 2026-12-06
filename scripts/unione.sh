@@ -5,10 +5,11 @@
 #   chiusa (o `in-develop` fino al rilascio, con chiudi_issue: produzione); se develop è andato
 #   avanti il ramo si aggiorna (push dell'App: la verifica riparte) e non si unisce. Rossa →
 #   una riparazione del developer (una volta), poi `turn-human`.
-# - Verso master (release/* o hotfix/*): verde → si unisce (merge commit) solo se il
+# - Verso master (release/* o hotfix/*), solo con MASTER=si (la verifica all'approvazione,
+#   rilascio.yml del progetto): verde → si unisce (merge commit) solo se il
 #   proprietario ha approvato l'ultimo commit e master è antenato della testa della PR.
 # Alla fine avvia la coda.
-# Variabili: RAMO, SHA, ESITO (success|failure|…), RUN_CI, APP_TOKEN.
+# Variabili: RAMO, SHA, ESITO (success|failure|…), RUN_CI, MASTER (si|no), APP_TOKEN.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/comune.sh"
 [ "$ESITO" != cancelled ] || exit 0
@@ -41,7 +42,12 @@ bloccato() {
 if [ "$ESITO" = success ]; then
   titolo=$(pf_pr_json "$numero" | jq -r .titolo)
   if [ "$base" = "$RAMO_PRODUZIONE" ]; then
-    # Master: l'approvazione dell'ultimo commit è l'OK del proprietario al rilascio
+    # Master: si unisce solo dopo la verifica all'approvazione (con le immagini), mai dopo
+    # quella della PR; l'approvazione dell'ultimo commit è l'OK del proprietario al rilascio
+    if [ "${MASTER:-no}" != si ]; then
+      log "la PR #$numero verso $base si unisce solo dopo la verifica all'approvazione"
+      bash "$CATENA/scripts/coda.sh"; exit 0
+    fi
     if ! pf_pr_approvata "$numero" "$SHA"; then
       log "la PR #$numero aspetta l'approvazione del proprietario sull'ultimo commit"
       bash "$CATENA/scripts/coda.sh"; exit 0

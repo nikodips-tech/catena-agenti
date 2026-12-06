@@ -3,7 +3,6 @@
 #   sviluppo      push in develop: release (PR release/x.y.z), cache delle dipendenze, staging
 #   master        push in master: tag, issue chiuse, riporto in develop, poi la release rimessa in pari
 #   tag           push di un tag x.y.z: immagini con il tag `x.y.z` e `deploy.sh produzione`
-#   approvazione  revisione approvata: verifica con le immagini sul ramo della release o dell'hotfix
 #   manuale       azione staging-accendi | staging-spegni | produzione (con `versione`)
 # I permessi li dà il wrapper e qui si restringono per job. `build.sh` gira senza token che
 # scrivono e senza segreti; la pubblicazione non esegue niente del progetto; `deploy.sh` ha
@@ -14,7 +13,7 @@ on:
   workflow_call:
     inputs:
       evento:
-        description: sviluppo | master | tag | approvazione | manuale
+        description: sviluppo | master | tag | manuale
         type: string
         required: true
       azione:
@@ -469,42 +468,3 @@ jobs:
           IMMAGINI: ${{ needs.prod-promuovi.outputs.riferimenti }}
           VERSIONE: ${{ inputs.versione }}
         run: bash .catena/deploy.sh produzione "$VERSIONE"
-
-  # ---------------------------------------------------------------- approvazione
-  # La revisione approvata dal proprietario su una PR di release o di hotfix: parte la verifica
-  # con le immagini sul ramo della PR; a verifica verde l'unione la fa `unione`. Token di
-  # Actions con actions: write (workflow_dispatch è ammesso). Config dalla base, non dal ramo
-  approvazione:
-    if: >-
-      inputs.evento == 'approvazione' && github.event.review.state == 'approved' &&
-      github.event.review.user.login == github.repository_owner
-    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ inputs.catena_repo }}
-          ref: ${{ job.workflow_sha || 'manca-job.workflow_sha' }}   # runner >= 2.334: mai master per ripiego
-          path: catena
-          token: ${{ secrets.CATENA_TOKEN || github.token }}
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.ref }}
-          path: repo
-          sparse-checkout: .catena/config.yml
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Verifica con le immagini
-        env:
-          GH_TOKEN: ${{ github.token }}
-          STATO: ${{ github.event.review.state }}
-          AUTORE: ${{ github.event.review.user.login }}
-          PROPRIETARIO: ${{ github.repository_owner }}
-          BASE: ${{ github.event.pull_request.base.ref }}
-          RAMO: ${{ github.event.pull_request.head.ref }}
-          RAMO_FORK: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'no' || 'si' }}
-        run: bash "$CATENA/scripts/rilascio/approvazione.sh"

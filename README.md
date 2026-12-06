@@ -33,7 +33,7 @@ identici e una cartella `.catena/` che dice come si fanno le cose sue.
 agenti/                 prompt dei ruoli (portabili) + product owner
 scripts/                logica della catena (portabile): avvio, contesto, agente, raccolta, esito-*, chiusura, unione, controlli, esegui…
 scripts/ci/             la verifica: cosa controllare, cache, migrazioni e test indeboliti
-scripts/rilascio/       release, tag-master, staging, immagini, pubblicazione, produzione, approvazione
+scripts/rilascio/       release, tag-master, staging, immagini, pubblicazione, produzione
 piattaforme/github/     adattatore: le sole funzioni che parlano con GitHub
 piattaforme/gitlab/     segnaposto
 .github/workflows/      workflow riutilizzabili (workflow_call), chiamati dai tre file dei progetti

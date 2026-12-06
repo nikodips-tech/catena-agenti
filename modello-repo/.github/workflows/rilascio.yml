@@ -3,7 +3,7 @@
 #   push in develop       → release (PR release/x.y.z), cache delle dipendenze, staging
 #   push in master        → tag x.y.z, issue chiuse, riporto in develop
 #   push di un tag x.y.z  → immagini con il tag e `.catena/deploy.sh produzione`
-#   approvazione          → verifica con le immagini sulla PR di release o di hotfix
+#   approvazione          → verifica con le immagini sulla PR di release o di hotfix, poi unione in master
 #   a mano                → staging-accendi, staging-spegni, produzione (con la versione)
 name: Rilascio
 
@@ -25,12 +25,14 @@ on:
         type: string
         default: ""
 
-# Ogni chiamata dà tutti i permessi che il rilascio della catena chiede in uno qualunque dei
+# Ogni chiamata dà tutti i permessi che i workflow della catena chiamati qui chiedono in uno dei
 # suoi job (GitHub li controlla anche per i job che saltano); lì ogni job li restringe
 permissions:
   contents: read
   packages: write
   actions: write
+  issues: write
+  pull-requests: write
 
 jobs:
   sviluppo:
@@ -55,13 +57,31 @@ jobs:
       versione: ${{ github.ref_name }}
     secrets: inherit
 
-  approvazione:
+  # L'approvazione del proprietario su una PR di release o di hotfix: la verifica con le immagini
+  # gira qui, dentro l'evento della PR, così il check `verifica / verifica` vale per la PR
+  verifica:
     if: >-
       github.event_name == 'pull_request_review' && github.event.review.state == 'approved' &&
-      github.event.review.user.login == github.repository_owner
-    uses: nikodips-tech/catena-agenti/.github/workflows/rilascio.yml@v3
+      github.event.review.user.login == github.repository_owner &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (startsWith(github.event.pull_request.head.ref, 'release/') ||
+       startsWith(github.event.pull_request.head.ref, 'hotfix/'))
+    uses: nikodips-tech/catena-agenti/.github/workflows/verifica.yml@v3
     with:
-      evento: approvazione
+      immagini: si
+    secrets: inherit
+
+  # Poi l'App unisce in master, se la verifica è verde e l'approvazione è sull'ultimo commit
+  unione:
+    needs: verifica
+    if: always() && needs.verifica.result != 'skipped' && needs.verifica.result != 'cancelled'
+    uses: nikodips-tech/catena-agenti/.github/workflows/unione.yml@v3
+    with:
+      ramo: ${{ github.event.pull_request.head.ref }}
+      sha: ${{ github.event.pull_request.head.sha }}
+      esito: ${{ needs.verifica.result }}
+      run_id: ${{ github.run_id }}
+      master: si
     secrets: inherit
 
   manuale:
