@@ -11,6 +11,6 @@ case "${1:-tutto}" in
   lint) npm run -s lint -- --quiet && npm run -s format:check ;;
   tipi) npm run -s typecheck ;;
   test) npm test -s -- --reporter=dot ;;
-  tutto) "$0" lint && "$0" tipi && "$0" test ;;
+  tutto) sh "$0" lint && sh "$0" tipi && sh "$0" test ;;   # sh: il file può non essere eseguibile
   *) ;;
 esac

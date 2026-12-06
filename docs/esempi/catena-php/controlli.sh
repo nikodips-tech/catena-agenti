@@ -11,6 +11,6 @@ case "${1:-tutto}" in
   lint) vendor/bin/pint --test ;;
   tipi) vendor/bin/phpstan analyse --no-progress --error-format=raw ;;
   test) vendor/bin/phpunit --no-progress ;;
-  tutto) "$0" lint && "$0" tipi && "$0" test ;;
+  tutto) sh "$0" lint && sh "$0" tipi && sh "$0" test ;;
   *) ;;
 esac
