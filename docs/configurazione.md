@@ -31,12 +31,16 @@ configurato (sotto).
 
 **`build.sh`**: gira sul runner, in locale, **senza** token che scrivono né segreti. Costruisce
 le immagini e scrive su stdout una riga `<servizio> <immagine locale>` per ognuna; il resto
-dell'output va su stderr. Niente push: lo fa la catena.
+dell'output va su stderr. Niente push: lo fa la catena. La versione da scrivere nelle immagini
+è in `VERSIONE`: `x.y.z` per release, hotfix e produzione, `develop-<commit corto>` per lo
+staging.
 
 **`deploy.sh <staging|produzione> <versione>`** e **`deploy.sh spegni staging`**: gira sul
 runner di deploy (`docs/runner.md`), nell'environment `staging` o `produzione`, solo da
 develop o da un tag su master. Le immagini da usare sono nella variabile `IMMAGINI`, righe
-`<servizio> <riferimento nel registry>`. Non costruisce.
+`<servizio> <riferimento nel registry>`. Variabili e segreti (dell'environment e del
+repository) sono in `VARIABILI` e `SEGRETI`, in JSON (`jq -r .NOME <<< "$SEGRETI"`). Non
+costruisce.
 
 `.catena/` è protetta: nessun agente tocca gli script. Con `applica` si può cambiare solo
 `config.yml`.

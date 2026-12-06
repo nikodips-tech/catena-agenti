@@ -88,6 +88,24 @@ staging_enabled() {
   [ "${v:-$(cfg staging no)}" = si ]
 }
 
+# versione_del_ramo <ramo>: la versione x.y.z di release/x.y.z e hotfix/x.y.z; per gli hotfix
+# della catena (hotfix/issue-N) l'ultimo tag x.y.z più uno sulla patch, saltando quelli che ci
+# sono già (servono i tag nel checkout). Vuoto per gli altri rami
+versione_del_ramo() {
+  local tag ultimo ma mi pa versione
+  case "$1" in
+    hotfix/issue-*)
+      tag=$(git tag -l | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true)
+      ultimo=$(sort -V <<< "$tag" | tail -1)
+      IFS=. read -r ma mi pa <<< "${ultimo:-0.0.0}"
+      versione="$ma.$mi.$((pa + 1))"
+      while grep -qxF "$versione" <<< "$tag"; do IFS=. read -r ma mi pa <<< "$versione"; versione="$ma.$mi.$((pa + 1))"; done ;;
+    release/*|hotfix/*) versione=${1#*/} ;;
+    *) return 0 ;;
+  esac
+  echo "$versione"
+}
+
 # ha <lista separata da spazi> <voce>
 ha() { [[ " $1 " == *" $2 "* ]]; }
 
