@@ -25,14 +25,16 @@ on:
         type: string
         default: ""
 
-permissions: {}
+# Ogni chiamata dà tutti i permessi che il rilascio della catena chiede in uno qualunque dei
+# suoi job (GitHub li controlla anche per i job che saltano); lì ogni job li restringe
+permissions:
+  contents: read
+  packages: write
+  actions: write
 
 jobs:
   sviluppo:
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-    permissions:
-      contents: read
-      packages: write
     uses: nikodips-tech/catena-agenti/.github/workflows/rilascio.yml@v3
     with:
       evento: sviluppo
@@ -40,8 +42,6 @@ jobs:
 
   master:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    permissions:
-      contents: read
     uses: nikodips-tech/catena-agenti/.github/workflows/rilascio.yml@v3
     with:
       evento: master
@@ -49,9 +49,6 @@ jobs:
 
   tag:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    permissions:
-      contents: read
-      packages: write
     uses: nikodips-tech/catena-agenti/.github/workflows/rilascio.yml@v3
     with:
       evento: tag
@@ -62,9 +59,6 @@ jobs:
     if: >-
       github.event_name == 'pull_request_review' && github.event.review.state == 'approved' &&
       github.event.review.user.login == github.repository_owner
-    permissions:
-      contents: read
-      actions: write
     uses: nikodips-tech/catena-agenti/.github/workflows/rilascio.yml@v3
     with:
       evento: approvazione
@@ -72,9 +66,6 @@ jobs:
 
   manuale:
     if: github.event_name == 'workflow_dispatch'
-    permissions:
-      contents: read
-      packages: write
     uses: nikodips-tech/catena-agenti/.github/workflows/rilascio.yml@v3
     with:
       evento: manuale
