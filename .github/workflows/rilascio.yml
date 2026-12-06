@@ -238,7 +238,7 @@ jobs:
           path: repo
           persist-credentials: false
       - id: b
-        run: bash "$CATENA/scripts/rilascio/immagini.sh"
+        run: VERSIONE="develop-${GITHUB_SHA::7}" bash "$CATENA/scripts/rilascio/immagini.sh"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.b.outputs.prodotte == 'si'
         with:
@@ -300,6 +300,8 @@ jobs:
           persist-credentials: false
       - name: Deploy dello staging
         env:
+          VARIABILI: ${{ toJSON(vars) }}   # dell'environment e del repository
+          SEGRETI: ${{ toJSON(secrets) }}
           IMMAGINI: ${{ needs.staging-pubblica.outputs.riferimenti }}
         run: bash .catena/deploy.sh staging "sha-$GITHUB_SHA"
 
@@ -317,6 +319,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Spegni lo staging
+        env:
+          VARIABILI: ${{ toJSON(vars) }}
+          SEGRETI: ${{ toJSON(secrets) }}
         run: bash .catena/deploy.sh spegni staging
 
   # ---------------------------------------------------------------- produzione
@@ -374,6 +379,8 @@ jobs:
           path: repo
           persist-credentials: false
       - id: b
+        env:
+          VERSIONE: ${{ inputs.versione }}
         run: bash "$CATENA/scripts/rilascio/immagini.sh"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.b.outputs.prodotte == 'si'
@@ -457,6 +464,8 @@ jobs:
           persist-credentials: false
       - name: Deploy in produzione
         env:
+          VARIABILI: ${{ toJSON(vars) }}   # dell'environment e del repository
+          SEGRETI: ${{ toJSON(secrets) }}
           IMMAGINI: ${{ needs.prod-promuovi.outputs.riferimenti }}
           VERSIONE: ${{ inputs.versione }}
         run: bash .catena/deploy.sh produzione "$VERSIONE"

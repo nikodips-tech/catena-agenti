@@ -23,18 +23,11 @@ case "$ramo" in
   release/*|hotfix/*) ;;
   *) echo "Il commit non viene da una release o da un hotfix: niente da fare." >> "$riepilogo"; exit 0 ;;
 esac
-versione=${ramo#*/}
 git fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*'
 # Gli hotfix della catena (hotfix/issue-N) non hanno il numero: l'ultimo tag più uno sulla
-# patch, saltando quelli che ci sono già. La release aperta, se aveva preso lo stesso numero,
-# si rinumera da sola (la release riparte dopo questo workflow)
-if [[ "$ramo" =~ ^hotfix/issue- ]]; then
-  tag=$(git tag -l | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true)
-  ultimo=$(sort -V <<< "$tag" | tail -1)
-  IFS=. read -r ma mi pa <<< "${ultimo:-0.0.0}"
-  versione="$ma.$mi.$((pa + 1))"
-  while grep -qxF "$versione" <<< "$tag"; do IFS=. read -r ma mi pa <<< "$versione"; versione="$ma.$mi.$((pa + 1))"; done
-fi
+# patch. La release aperta, se aveva preso lo stesso numero, si rinumera da sola (la release
+# riparte dopo questo workflow)
+versione=$(versione_del_ramo "$ramo")
 [[ "$versione" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { errore "versione non valida nel ramo: $ramo"; exit 1; }
 echo "### $ramo → tag $versione" >> "$riepilogo"
 # Una release unita con squash (o rebase) ha un solo genitore: i commit di develop non
