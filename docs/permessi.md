@@ -85,12 +85,11 @@ per questo i tre file del progetto li dichiarano job per job. Dentro la catena:
 | immagini (`build.sh`) | `contents: read` | nessun token che scrive, nessun segreto |
 | pubblicazione, tag delle immagini | `contents: read`, `packages: write` | `github.token`; non eseguono niente del progetto |
 | release, tag-master | environment `agenti` | l'App |
-| approvazione | `contents: read`, `actions: write` | `github.token` |
 | `deploy.sh` | `contents: read`, environment `staging` o `produzione` | i segreti dell'environment; non costruisce |
 
-`actions: write` serve a `gh workflow run` (il passo dopo, la verifica all'approvazione). Il
-`workflow_dispatch` fatto con il token di Actions **funziona**: è l'eccezione alla regola degli
-eventi.
+All'approvazione `rilascio.yml` del progetto chiama direttamente la verifica e poi l'unione
+(environment `agenti`, l'App): per questo il file dà in cima l'unione dei permessi di tutti i
+workflow della catena che chiama, e ogni job li restringe.
 
 ### Environment `staging` e `produzione`
 

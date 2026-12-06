@@ -21,6 +21,10 @@ on:
       run_id:
         type: string
         required: true
+      master:
+        description: "si: unisce anche verso master (solo dalla verifica all'approvazione, rilascio.yml del progetto)"
+        type: string
+        default: "no"
       catena_repo:
         type: string
         default: nikodips-tech/catena-agenti
@@ -53,6 +57,7 @@ jobs:
       SHA: ${{ inputs.sha }}
       ESITO: ${{ inputs.esito }}
       RUN_CI: ${{ inputs.run_id }}
+      MASTER: ${{ inputs.master }}
       # Le variabili del repo: il token di Actions non le può leggere con l'API (pf_variabile)
       VARIABILI: ${{ toJSON(vars) }}
     steps:
