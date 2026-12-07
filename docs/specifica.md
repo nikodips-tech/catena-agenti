@@ -133,7 +133,7 @@ corpo le note del developer e i test della base che ha toccato.
    staging; a verifica rossa una riparazione, poi `turn-human`. Poi la coda.
 8. **PR chiusa a mano**: ordine sull'issue, ramo cancellato, coda.
 9. **Guardiano** (ogni ora): issue in corso (un `turn-*` diverso da `turn-human`) ferme da più di 90 minuti senza esecuzioni
-   attive → ripartenza; niente in corso → coda.
+   attive, o in pausa per il limite di Claude e oltre l'ora del reset → ripartenza; niente in corso → coda.
 10. **Retrospettiva** (chiave `retrospettiva` di `.catena/config.yml`, `si` predefinito): dopo l'unione
     (o la chiusura a mano), se il giro ha avuto problemi (commenti `## Domanda`, revisioni con
     sottotask, file rimossi o riserve, riparazioni, risultati non validi; sui sotto-task
@@ -163,6 +163,7 @@ corpo le note del developer e i test della base che ha toccato.
 | Verifica rossa dopo la PR | una riparazione del developer (con i suoi tentativi, senza escalation), poi `turn-human` |
 | Preflight fallito | `turn-human` con l'elenco esatto |
 | Workflow morto (timeout, GitHub) | il guardiano riparte dal punto giusto |
+| Limite di utilizzo di Claude | pausa senza tentativo consumato: il guardiano riparte dopo il reset (`docs/flusso.md`) |
 | Domanda del team leader | la risposta del proprietario riavvia |
 
 ## 7. Corsia diretta da una sessione (docs/corsie.md)

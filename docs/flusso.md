@@ -108,6 +108,16 @@ merge commit, solo se la verifica è verde e il proprietario ha approvato l'ulti
 ### Guardiano (`guardiano.sh`)
 Se nessuna esecuzione della catena è attiva: la prima issue in corso (un `turn-*` diverso da `turn-human`) senza novità da più di
 `guardiano_minuti` riparte (commento "Ripresa automatica"); se nessuna è in corso, la coda.
+Un'issue in pausa per il limite di Claude (ultimo commento `## Limite di Claude`) riparte
+solo dopo l'ora scritta nel commento (`<!-- riprendi: epoch -->`), senza aspettare la soglia.
+
+### Limite di utilizzo di Claude
+Se Claude si ferma per il limite dell'abbonamento (`limite_claude` in `comune.sh`, dal risultato
+o dallo stderr della CLI), la raccolta segna lo stato `limite` e l'esito non conta un tentativo né
+un risultato non valido: commento `## Limite di Claude` con l'ora del reset (letta dal messaggio,
+altrimenti fra un'ora), il turno resta (la coda non avvia altro), il guardiano riprende dopo.
+Il developer salva il lavoro fatto come `wip:`. Retrospettiva e `applica` non hanno turno: il
+commento dice come rilanciarle.
 
 ### Retrospettiva (`retrospettiva`, `applica`)
 Dopo l'unione, se il giro ha avuto problemi (`giro_con_problemi` in `comune.sh`) e la chiave

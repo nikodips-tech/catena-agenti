@@ -11,6 +11,8 @@
 #   bloccati dal revisore.
 # - Domanda (stato `domanda`): il developer chiede al team leader; la patch resta come "wip: #<n>
 #   domanda", la domanda va sul sotto-task, risponde il team leader (al massimo MAX_DOMANDE).
+# - Limite di utilizzo di Claude (stato `limite`): la patch resta come "wip:", nessun tentativo
+#   consumato, pausa fino al reset (pausa_limite in comune.sh).
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/comune.sh"
 stato=$(cat "$ESITO_DIR/stato" 2> /dev/null || echo mancante)
@@ -38,6 +40,15 @@ vietati=$(file_vietati "$base" "$TMP_BASE/bloccati.txt")
 if [ -n "$vietati" ]; then
   git reset -q --hard
   bloccato "patch scartata: tocca file che la raccolta avrebbe dovuto rimettere com'erano (file protetti, e2e o test bloccati dal revisore). Va guardato il job agente:"$'\n\n```\n'"$vietati"$'\n```'
+fi
+
+# Limite di utilizzo di Claude: il lavoro fatto resta sul ramo (wip:), nessun tentativo consumato
+if [ "$stato" = limite ]; then
+  if ! git diff --cached --quiet; then
+    git commit -q -m "wip: #$SOTTOTASK limite di Claude"
+    pf_push "$ramo"
+  fi
+  pausa_limite developer
 fi
 
 # Test della base toccati e note del developer: vanno nei commenti e nel commit, il revisore li legge

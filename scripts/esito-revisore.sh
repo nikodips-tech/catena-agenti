@@ -11,6 +11,7 @@ f="$ESITO_DIR/esito.json"
 cons=$(cat "$ESITO_DIR/consumo.txt" 2> /dev/null || echo "consumo non disponibile")
 etichette=$(pf_issue_etichette "$ISSUE"); tipo=$(tipo_issue "$etichette")
 ramo=$(ramo_di "$ISSUE" "$tipo"); base=$(base_di "$tipo")
+pausa_limite revisore
 
 bloccato() {
   printf 'Catena, revisione: %s\n\nPer ripartire rispondi con un commento o rimetti `auto`.%s' "$1" "$(riga_esecuzione)" | pf_issue_commenta "$ISSUE" -
