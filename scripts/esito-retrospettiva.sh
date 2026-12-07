@@ -8,6 +8,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/comune.sh"
 f="$ESITO_DIR/esito.json"
 cons=$(cat "$ESITO_DIR/consumo.txt" 2> /dev/null || echo "consumo non disponibile")
+pausa_limite retrospettiva
 
 non_valido() {
   local marca="Retrospettiva: risultato non valido"

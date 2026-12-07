@@ -5,7 +5,8 @@
 # fanno gli script del job esito.
 #
 # Uso: agente.sh <ruolo>. Variabili: ISSUE, SOTTOTASK, TENTATIVO, GH_REPO, CLAUDE_CODE_OAUTH_TOKEN.
-# Scrive in $ESITO_DIR: claude.json (risultato e consumo), claude-exit (codice di uscita).
+# Scrive in $ESITO_DIR: claude.json (risultato e consumo), claude-exit (codice di uscita) e,
+# se Claude si è fermato per il limite di utilizzo, limite (l'ora della ripresa).
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/comune.sh"
 ruolo=$1
@@ -48,5 +49,10 @@ echo "$codice" > "$ESITO_DIR/claude-exit"
 # Il testo finale di Claude, per chi legge i log (non entra nei commenti)
 jq -r '.result // ""' "$ESITO_DIR/claude.json" 2> /dev/null | head -c 4000 > "$LOG_DIR/claude-risultato.txt" || true
 log "$ruolo: $modello, uscita $codice, $(consumo "$ESITO_DIR/claude.json")"
+# Il limite di utilizzo di Claude: la raccolta lo segna e l'esito mette in pausa (comune.sh)
+if dopo=$(limite_claude "$ESITO_DIR/claude.json" "$LOG_DIR/claude.err" "$codice"); then
+  echo "$dopo" > "$ESITO_DIR/limite"
+  log "$ruolo: limite di utilizzo di Claude, ripresa dopo $(date -u -d "@$dopo" '+%d/%m %H:%M UTC')"
+fi
 [ "$codice" -eq 0 ] || tail -n 20 "$LOG_DIR/claude.err" >&2 || true
 exit 0

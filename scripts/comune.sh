@@ -34,6 +34,7 @@ T_ESCALATION="## Escalation"
 T_RIPARAZIONE="## Riparazione"
 T_PR_PRONTA="## Pull request pronta"
 T_RETRO="## Retrospettiva"
+T_LIMITE="## Limite di Claude"
 
 # Etichette
 E_TASK=task; E_HOTFIX=hotfix; E_SOTTOTASK=sotto-task; E_AUTO=auto; E_UNIONE=unione-automatica
@@ -123,6 +124,64 @@ consumo() {
 
 # riga_esecuzione: la riga finale dei commenti con il link all'esecuzione
 riga_esecuzione() { printf '\n\nEsecuzione: %s\n' "$(pf_url_esecuzione)"; }
+
+# ---------------------------------------------------------------- limite di utilizzo di Claude
+# Il limite dell'abbonamento (5 ore, settimanale) non è un fallimento del lavoro: niente
+# tentativo consumato, il turno resta e il guardiano riprende dopo il reset (docs/flusso.md)
+RE_LIMITE='(?i)(usage limit|hit your (usage )?limit|limit reached|limit will reset|rate.?limit|out of extra usage|credit balance is too low)'
+
+# limite_reset <testo dell'errore>: l'ora (epoch) dopo cui riprovare, con 5 minuti di margine.
+# Riconosce "…|<epoch>" e "resets 3pm (Europe/Rome)" / "resets Oct 6, 1pm"; altrimenti fra un'ora
+limite_reset() {
+  local ora ep t tz
+  ora=$(date -u +%s)
+  ep=$(grep -oP '\|\K[0-9]{10}\b' <<< "$1" | sed -n 1p || true)
+  if [ -z "$ep" ]; then
+    t=$(grep -oiP 'resets?\s+(at\s+)?\K[^·∙\n]+' <<< "$1" | sed -n 1p || true)
+    tz=$(grep -oP '\(\K[A-Za-z_]+(/[A-Za-z_]+)+(?=\))' <<< "$t" || true)
+    t=$(sed -E 's/\(.*\)//; s/,//g; s/[[:space:]]+$//' <<< "$t")
+    [ -z "$t" ] || ep=$(TZ=${tz:-UTC} date -d "$t" +%s 2> /dev/null || true)
+    if [ -n "$ep" ] && [ "$ep" -le "$ora" ]; then ep=$((ep + 86400)); fi
+  fi
+  [ -n "$ep" ] || ep=$((ora + 3600))
+  echo $((ep + 300))
+}
+
+# limite_claude <claude.json> <claude.err> <codice di uscita>: se Claude si è fermato per il
+# limite di utilizzo stampa l'ora del reset (epoch), altrimenti esce con 1
+limite_claude() {
+  local testo
+  testo=$({ jq -r 'select(.is_error == true) | .result // ""' "$1"; [ "$3" = 0 ] || tail -n 50 "$2"; } 2> /dev/null || true)
+  grep -qP "$RE_LIMITE" <<< "$testo" || return 1
+  limite_reset "$testo"
+}
+
+# pausa_limite <ruolo>: nel job esito, se la raccolta ha visto il limite (stato `limite`) lo
+# scrive sull'issue con l'ora della ripresa, che il guardiano legge, ed esce. Il turno resta:
+# la coda non avvia altro e il lavoro riparte dal punto giusto
+pausa_limite() {
+  [ "$(cat "$ESITO_DIR/stato" 2> /dev/null)" = limite ] || return 0
+  local dopo quando
+  dopo=$(grep -oE '^[0-9]+' "$ESITO_DIR/limite" 2> /dev/null || true)
+  [ -n "$dopo" ] || dopo=$(($(date -u +%s) + 3600))
+  quando=$(date -u -d "@$dopo" '+%d/%m alle %H:%M UTC')
+  case "$1" in
+    retrospettiva) printf '%s\n\nLa retrospettiva si è fermata per il limite di utilizzo di Claude (reset verso il %s). Non riparte da sola: si rilancia a mano dal workflow Sviluppo, passo `retrospettiva`.%s' \
+      "$T_LIMITE" "$quando" "$(riga_esecuzione)" | pf_issue_commenta "$ISSUE" - ;;
+    applica) printf '%s\n\nI consigli della retrospettiva non sono stati applicati per il limite di utilizzo di Claude (reset verso il %s). Dopo, rimetti `%s`.%s' \
+      "$T_LIMITE" "$quando" "$E_RETRO_OK" "$(riga_esecuzione)" | pf_issue_commenta "$ISSUE" - ;;
+    *) printf '%s\n\nIl %s si è fermato per il limite di utilizzo di Claude: nessun tentativo consumato. Riprendo da solo dopo il %s.%s<!-- riprendi: %s -->\n' \
+      "$T_LIMITE" "$1" "$quando" "$(riga_esecuzione)" "$dopo" | pf_issue_commenta "$ISSUE" - ;;
+  esac
+  log "$1: limite di Claude, ripresa dopo il $quando"
+  exit 0
+}
+
+# limite_ripresa <issue>: se l'ultimo commento è una pausa per il limite stampa l'ora della ripresa
+limite_ripresa() {
+  pf_issue_commenti "$1" | jq -r --arg t "$T_LIMITE" 'last | .corpo // "" | select(startswith($t))' \
+    | grep -oP '<!-- riprendi: \K[0-9]+' | sed -n 1p || true
+}
 
 # ---------------------------------------------------------------- issue e rami
 # tipo_issue <etichette>: task | hotfix | vuoto

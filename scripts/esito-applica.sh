@@ -9,6 +9,7 @@ stato=$(cat "$ESITO_DIR/stato" 2> /dev/null || echo mancante)
 cons=$(cat "$ESITO_DIR/consumo.txt" 2> /dev/null || echo "consumo non disponibile")
 avvisi=$(cat "$ESITO_DIR/avvisi.md" 2> /dev/null || true)
 ramo=$(ramo_retro "$ISSUE"); base=$RAMO_SVILUPPO
+pausa_limite applica
 
 if [ "$stato" != ok ]; then
   { echo "Retrospettiva: nessuna modifica da applicare ($cons)."; [ -z "$avvisi" ] || { echo; echo "$avvisi"; }; } | pf_issue_commenta "$ISSUE" -

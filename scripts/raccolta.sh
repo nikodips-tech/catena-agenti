@@ -122,6 +122,9 @@ case "$ruolo" in
   *) errore "ruolo sconosciuto: $ruolo"; exit 2 ;;
 esac
 
+# Il limite di utilizzo di Claude vale su tutto: il lavoro non è finito, ma non è fallito
+# (agente.sh); il developer tiene la patch, che l'esito salva come wip
+[ ! -s "$ESITO_DIR/limite" ] || stato limite
 consumo "$ESITO_DIR/claude.json" > "$ESITO_DIR/consumo.txt"
 log "$ruolo: stato $(cat "$ESITO_DIR/stato"), $(cat "$ESITO_DIR/consumo.txt")"
 exit 0
