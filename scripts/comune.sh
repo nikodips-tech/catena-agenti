@@ -34,6 +34,7 @@ T_ESCALATION="## Escalation"
 T_RIPARAZIONE="## Riparazione"
 T_PR_PRONTA="## Pull request pronta"
 T_RETRO="## Retrospettiva"
+T_CONFLITTI="## Conflitti con develop"
 T_LIMITE="## Limite di Claude"
 
 # Etichette
@@ -50,6 +51,7 @@ MAX_GIRI_REVISIONE=2   # giri di revisione prima delle riserve
 MAX_ESCALATION=1       # escalation al team leader per sottotask
 MAX_DOMANDE=2          # domande del developer al team leader per sottotask
 MAX_RIPARAZIONI=1      # riparazioni dopo una CI rossa
+MAX_CONFLITTI=2        # risoluzioni dei conflitti dell'agente per milestone
 
 # ---------------------------------------------------------------- configurazione
 # cfg <chiave> [predefinito]: un valore da .catena/config.yml (file piatto, una chiave per riga)
@@ -170,6 +172,8 @@ pausa_limite() {
       "$T_LIMITE" "$quando" "$(riga_esecuzione)" | pf_issue_commenta "$ISSUE" - ;;
     applica) printf '%s\n\nI consigli della retrospettiva non sono stati applicati per il limite di utilizzo di Claude (reset verso il %s). Dopo, rimetti `%s`.%s' \
       "$T_LIMITE" "$quando" "$E_RETRO_OK" "$(riga_esecuzione)" | pf_issue_commenta "$ISSUE" - ;;
+    conflitti) printf '%s\n\nLa risoluzione dei conflitti della milestone si è fermata per il limite di utilizzo di Claude (reset verso il %s). Dopo, rilancia la verifica della pull request della milestone: l'\''unione la riavvia.%s' \
+      "$T_LIMITE" "$quando" "$(riga_esecuzione)" | pf_issue_commenta "$ISSUE" - ;;
     *) printf '%s\n\nIl %s si è fermato per il limite di utilizzo di Claude: nessun tentativo consumato. Riprendo da solo dopo il %s.%s<!-- riprendi: %s -->\n' \
       "$T_LIMITE" "$1" "$quando" "$(riga_esecuzione)" "$dopo" | pf_issue_commenta "$ISSUE" - ;;
   esac
@@ -187,8 +191,21 @@ limite_ripresa() {
 # tipo_issue <etichette>: task | hotfix | vuoto
 tipo_issue() { if ha "$1" "$E_HOTFIX"; then echo hotfix; elif ha "$1" "$E_TASK"; then echo task; fi; }
 
-# base_di <tipo>: il ramo da cui parte e in cui torna il lavoro
-base_di() { if [ "$1" = hotfix ]; then echo "$RAMO_PRODUZIONE"; else echo "$RAMO_SVILUPPO"; fi; }
+# base_di <tipo> [issue]: il ramo da cui parte e in cui torna il lavoro. Un task in una
+# milestone torna nel ramo della milestone (docs/milestone.md)
+base_di() {
+  if [ "$1" = hotfix ]; then echo "$RAMO_PRODUZIONE"; return; fi
+  local m=""; [ -z "${2:-}" ] || m=$(milestone_di "$2")
+  if [ -n "$m" ]; then ramo_milestone "$m"; else echo "$RAMO_SVILUPPO"; fi
+}
+
+# ---------------------------------------------------------------- milestone (docs/milestone.md)
+# milestone_di <issue>: il numero della milestone dell'issue, o vuoto
+milestone_di() { pf_issue_milestone "$1" | jq -r '.numero // empty'; }
+# ramo_milestone <numero>: il ramo che raccoglie i task della milestone
+ramo_milestone() { echo "milestone/$1"; }
+# milestone_da_ramo <ramo>: il numero, o vuoto se il ramo non è di una milestone
+milestone_da_ramo() { if [[ "$1" =~ ^milestone/([0-9]+)$ ]]; then echo "${BASH_REMATCH[1]}"; fi; }
 
 # ramo_di <issue> <tipo>: issue-<n>, oppure hotfix/issue-<n>
 ramo_di() { if [ "$2" = hotfix ]; then echo "hotfix/issue-$1"; else echo "issue-$1"; fi; }
@@ -205,7 +222,6 @@ titolo_squash() {
   [[ "$titolo" =~ ^[a-z]+(\([^\)]*\))?!?:\  ]] || titolo="$pref: $titolo"
   if [ -n "${3:-}" ]; then echo "$titolo (#$3)"; else echo "$titolo"; fi
 }
-
 # commento_con_titolo <issue> <titolo>: il corpo dell'ultimo commento che comincia così (vuoto se nessuno)
 commento_con_titolo() { pf_issue_commenti "$1" | jq -r --arg t "$2" '[.[] | select(.corpo | startswith($t))] | last | .corpo // ""'; }
 
@@ -229,6 +245,7 @@ domande_md() {
 }
 
 # aspetta_produzione <base>: vero se l'issue, unita in quella base, resta aperta fino al rilascio
+# (in un ramo di milestone la base non è develop: l'issue si chiude all'unione, il riferimento resta nella milestone)
 aspetta_produzione() { [ "$CHIUDI_ISSUE" = produzione ] && [ "$1" = "$RAMO_SVILUPPO" ]; }
 
 # riferimento_issue <issue> <base>: la riga per PR e commit. "Closes" in develop (ramo

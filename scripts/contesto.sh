@@ -34,6 +34,16 @@ nota_md() {
   printf '%s\n' "$NOTA" > "$CONTESTO/$1"
   descrivi "$1" "$2"
 }
+# milestone_md: titolo e descrizione della milestone dell'issue, con i suoi task e il loro stato
+milestone_md() {
+  local m; m=$(milestone_di "$ISSUE"); [ -n "$m" ] || return 0
+  { pf_milestone "$m" | jq -r '"# Milestone: \(.titolo)\n\n\(.descrizione)\n"'
+    echo "## Task"; echo
+    pf_milestone_issue "$m" all | jq -r --arg s "$E_SOTTOTASK" --argjson io "$ISSUE" \
+      '.[] | select(.etichette | index($s) | not) | "- #\(.numero) \(.titolo)\(if .numero == $io then " (questa)" else "" end)"'
+  } > "$CONTESTO/milestone.md"
+  descrivi milestone.md "la milestone di cui fa parte l'issue: l'obiettivo comune e gli altri task"
+}
 differenze() {
   git fetch -q origin "+refs/heads/*:refs/remotes/origin/*"
   git diff "origin/$BASE...HEAD" -- . "${LOCK_ESCLUSI[@]}" | limita 200000 > "$CONTESTO/differenze.diff"
@@ -142,5 +152,15 @@ case "$ruolo" in
     descrivi istruzioni.md "i commenti del proprietario dopo la retrospettiva: correzioni e scelte, hanno la precedenza (vuoto se nessuno)" ;;
   editor)
     specifica; differenze ;;
+  conflitti)
+    # conflitti.txt lo scrive ramo.sh, dopo il merge di develop nel ramo della milestone
+    descrivi conflitti.txt "i file in conflitto, con i marcatori <<<<<<< ======= >>>>>>> nel checkout: è il tuo lavoro"
+    milestone_md
+    git log --no-merges --format='%h %s' "$(cat "$ESITO_DIR/inizio")..origin/$RAMO_SVILUPPO" | limita 20000 > "$CONTESTO/commit-develop.txt"
+    descrivi commit-develop.txt "i commit arrivati in $RAMO_SVILUPPO che il ramo $RAMO non ha"
+    git log --no-merges --format='%h %s' "origin/$RAMO_SVILUPPO..$(cat "$ESITO_DIR/inizio")" | limita 20000 > "$CONTESTO/commit-milestone.txt"
+    descrivi commit-milestone.txt "i commit della milestone (i suoi task) che $RAMO_SVILUPPO non ha" ;;
   *) errore "ruolo sconosciuto: $ruolo"; exit 2 ;;
 esac
+# Il team leader di un task in una milestone vede la milestone (docs/milestone.md)
+if [ "$ruolo" = team-leader ] && [ -n "$(milestone_di "$ISSUE")" ]; then milestone_md; fi

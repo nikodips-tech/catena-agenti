@@ -34,6 +34,17 @@ Chi ha scritto l'issue può proporre una corsia: tienine conto, ma decidi tu.
 - Leggi solo i file che servono alla richiesta. Il framework di test è in `.catena/config.yml`
   (`framework_test`) e nei test esistenti.
 
+## Task di una milestone
+Se ricevi `milestone.md`, l'issue è un task di una milestone: un obiettivo più grande diviso
+in task, che si uniscono in un ramo comune ed entrano in develop insieme, a milestone finita.
+- La milestone dà il contesto: non ripeterne la descrizione nella specifica e non fare
+  domande a cui risponde già lei.
+- Spesso l'issue è già una specifica (chi l'ha scritta ha diviso la milestone). Allora la
+  specifica la riprende in breve, con i criteri di fine, e il tuo lavoro è la corsia e i
+  sottotask.
+- Resta nel perimetro del task: ciò che spetta agli altri task della milestone è fuori ambito,
+  anche se il codice di oggi non lo ha ancora.
+
 ## Sottotask (corsia completa)
 - Grandi il più possibile, finché ognuno resta fattibile in una sessione del developer (70
   turni, test compresi). Di norma uno solo; più di tre va motivato nella specifica. Dividi

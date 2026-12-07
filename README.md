@@ -13,6 +13,7 @@ identici e una cartella `.catena/` che dice come si fanno le cose sue.
 | Collegare un progetto | [prompt/README.md](prompt/README.md) (i prompt per Claude Code), [docs/configurazione.md](docs/configurazione.md), [docs/permessi.md](docs/permessi.md) |
 | La verifica dei progetti (l'unico check) | [docs/verifica.md](docs/verifica.md) |
 | Approvazione, staging, produzione, hotfix | [docs/rilascio.md](docs/rilascio.md) |
+| Più task che entrano in develop insieme (milestone) | [docs/milestone.md](docs/milestone.md) |
 | Far girare i job su un runner proprio | [docs/runner.md](docs/runner.md) |
 | Portarla su un'altra piattaforma | [docs/portabilita.md](docs/portabilita.md) |
 | Farla girare in una sessione di Claude Code | [docs/locale.md](docs/locale.md) |
@@ -39,7 +40,7 @@ piattaforme/gitlab/     segnaposto
 .github/workflows/      workflow riutilizzabili (workflow_call), chiamati dai tre file dei progetti
 modello-repo/           cosa va in ogni progetto: i tre workflow, .catena/ di esempio, CLAUDE.md, modelli di issue e PR,
                         product owner, skill /catena e agenti sottili per la sessione locale
-docs/                   specifica, corsie, flusso, permessi, configurazione, verifica, rilascio, runner, portabilità, esempi
+docs/                   specifica, corsie, flusso, milestone, permessi, configurazione, verifica, rilascio, runner, portabilità, esempi
 prompt/                 i prompt per installare un progetto, passarlo da v1 a v2 (3-passa-a-v2.md) o da v2 a v3 (4-passa-a-v3.md), o pubblicare la catena
 ```
 

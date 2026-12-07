@@ -29,7 +29,7 @@ if [ "${RETROSPETTIVA:-false}" = true ]; then
   exit 0
 fi
 etichette=$(pf_issue_etichette "$ISSUE"); tipo=$(tipo_issue "$etichette")
-ramo=$(ramo_di "$ISSUE" "$tipo"); base=$(base_di "$tipo")
+ramo=$(ramo_di "$ISSUE" "$tipo"); base=$(base_di "$tipo" "$ISSUE")
 specifica=$(commento_con_titolo "$ISSUE" "$T_SPECIFICA"); corsia=$(corsia_di "$specifica")
 
 approvata=$(conta_commenti "$ISSUE" "$T_REV_OK"); riserve=$(conta_commenti "$ISSUE" "$T_REV_RISERVE")

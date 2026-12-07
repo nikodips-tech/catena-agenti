@@ -105,6 +105,12 @@ avanti, il ramo si aggiorna (push dell'App), la verifica riparte e non si unisce
 Poi la coda. Verso master (release e hotfix) non serve l'etichetta: la PR si unisce, con un
 merge commit, solo se la verifica è verde e il proprietario ha approvato l'ultimo commit.
 
+### Milestone (`milestone.sh`, `conflitti`)
+Un task in una milestone ha come base `milestone/<n>` invece di develop. L'avvio crea o aggiorna
+il ramo; l'unione unisce il task nel ramo e mette `auto` al task dopo; con l'ultimo task, la PR
+del ramo verso develop, unita con merge commit. Se develop non entra senza conflitti, l'agente
+`conflitti` (`docs/milestone.md`).
+
 ### Guardiano (`guardiano.sh`)
 Se nessuna esecuzione della catena è attiva: la prima issue in corso (un `turn-*` diverso da `turn-human`) senza novità da più di
 `guardiano_minuti` riparte (commento "Ripresa automatica"); se nessuna è in corso, la coda.

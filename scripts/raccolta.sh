@@ -119,6 +119,26 @@ case "$ruolo" in
     fotografa
     if [ -s "$ESITO_DIR/file.txt" ]; then stato ok; else stato vuoto; fi ;;
 
+  conflitti)
+    # Develop nel ramo della milestone (ramo.sh): nessun marcatore deve restare; i lock in
+    # conflitto si riallineano al manifest
+    restano=""
+    while IFS= read -r f; do
+      if [ -n "$f" ] && [ -f "$f" ] && grep -qE '^(<<<<<<<|>>>>>>>)( |$)' -- "$f"; then restano+="$f"$'\n'; fi
+    done < "$CONTESTO/conflitti.txt"
+    aggiorna_ko=""
+    if [ -z "$restano" ] && grep -qP -- "$RE_MANIFEST|$RE_LOCK" "$CONTESTO/conflitti.txt"; then
+      bash "$CATENA/scripts/controlli.sh" aggiorna > "$LOG_DIR/aggiorna-raccolta.log" 2>&1 || aggiorna_ko=1
+    fi
+    fotografa
+    if [ -n "$restano" ]; then
+      stato fallito; printf 'marcatori di conflitto ancora presenti in:\n%s' "$restano" | tee "$ESITO_DIR/messaggio.md" | sed -n 1p > "$ESITO_DIR/motivo.txt"
+    elif [ -n "$aggiorna_ko" ]; then
+      stato fallito; tail -c 4000 "$LOG_DIR/aggiorna-raccolta.log" > "$ESITO_DIR/messaggio.md"; echo "aggiornamento delle dipendenze fallito" > "$ESITO_DIR/motivo.txt"
+    else
+      stato ok
+    fi ;;
+
   *) errore "ruolo sconosciuto: $ruolo"; exit 2 ;;
 esac
 

@@ -8,6 +8,10 @@
 # - Verso master (release/* o hotfix/*), solo con MASTER=si (la verifica all'approvazione,
 #   rilascio.yml del progetto): verde → si unisce (merge commit) solo se il
 #   proprietario ha approvato l'ultimo commit e master è antenato della testa della PR.
+# - Milestone (docs/milestone.md): un task torna nel ramo milestone/<n> come verso develop
+#   (squash), poi milestone.sh avanti; il ramo della milestone entra in develop con un merge
+#   commit e la milestone si chiude; se develop non entra nel ramo senza conflitti, l'agente
+#   `conflitti`.
 # Alla fine avvia la coda.
 # Variabili: RAMO, SHA, ESITO (success|failure|…), RUN_CI, MASTER (si|no), APP_TOKEN.
 set -euo pipefail
@@ -15,8 +19,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/comune.sh"
 [ "$ESITO" != cancelled ] || exit 0
 
 issue=$(issue_da_ramo "$RAMO")
+# Il ramo di una milestone verso develop (milestone.sh avanti); un task di una milestone verso il suo ramo
+milestone=$(milestone_da_ramo "$RAMO")
+basi="$RAMO_SVILUPPO $RAMO_PRODUZIONE"
+if [ -n "$issue" ]; then m=$(milestone_di "$issue"); [ -z "$m" ] || basi="$(ramo_milestone "$m") $basi"; fi
 pr=""
-for base in "$RAMO_SVILUPPO" "$RAMO_PRODUZIONE"; do
+for base in $basi; do
   pr=$(pf_pr_aperta "$RAMO" "$base"); [ -z "$pr" ] || break
 done
 [ -n "$pr" ] || { log "nessuna pull request aperta per $RAMO"; exit 0; }
@@ -37,6 +45,22 @@ bloccato() {
   else
     pf_pr_commenta "$numero" "Catena, unione: $1"
   fi
+}
+
+# conflitti_milestone: develop non entra nel ramo della milestone senza conflitti. Li risolve
+# l'agente `conflitti`, che scrive sull'ultimo task della milestone; al massimo MAX_CONFLITTI volte
+conflitti_milestone() {
+  local ultimo
+  ultimo=$(pf_milestone_issue "$milestone" all | jq -r --arg s "$E_SOTTOTASK" '[.[] | select(.etichette | index($s) | not)] | last | .numero // empty')
+  [ -n "$ultimo" ] || { bloccato "$RAMO_SVILUPPO non entra in \`$RAMO\` senza conflitti: va riportato a mano."; return 0; }
+  if [ "$(conta_commenti "$ultimo" "$T_CONFLITTI")" -ge "$MAX_CONFLITTI" ]; then
+    bloccato "$RAMO_SVILUPPO non entra in \`$RAMO\` senza conflitti, anche dopo $MAX_CONFLITTI tentativi dell'agente: va riportato a mano."
+    return 0
+  fi
+  pf_commenta_testo "$ultimo" "$T_CONFLITTI"$'\n\n'"\`$RAMO_SVILUPPO\` è andato avanti e non entra in \`$RAMO\` senza conflitti (PR #$numero): li risolve l'agente."
+  pf_pr_commenta "$numero" "Catena, unione: conflitti con \`$RAMO_SVILUPPO\`: li risolve l'agente (#$ultimo)."
+  passo conflitti "$ultimo" \
+    || bloccato "non riesco ad avviare il passo \`conflitti\` (in \`sviluppo.yml\` del progetto manca: va aggiornato dal modello della catena). Intanto va riportato a mano."
 }
 
 if [ "$ESITO" = success ]; then
@@ -72,7 +96,20 @@ if [ "$ESITO" = success ]; then
         pf_pr_commenta "$numero" "Catena, unione: $base è andato avanti: ricontrollo."
         bash "$CATENA/scripts/coda.sh"; exit 0
       fi
+      # Il ramo di una milestone in conflitto con develop: li risolve un agente (docs/milestone.md)
+      if [ -n "$milestone" ]; then conflitti_milestone; bash "$CATENA/scripts/coda.sh"; exit 0; fi
       bloccato "$base è andato avanti e non riesco ad aggiornare il ramo (conflitto?): va riportato a mano."
+      bash "$CATENA/scripts/coda.sh"; exit 0
+    fi
+    # Milestone finita: merge commit (i commit dei task arrivano in develop così come sono,
+    # con i loro prefissi per le note della release), ramo cancellato, milestone chiusa
+    if [ -n "$milestone" ]; then
+      if pf_pr_unisci "$numero" merge "$titolo"; then
+        pf_milestone_chiudi "$milestone" || avviso "non riesco a chiudere la milestone $milestone"
+        pf_pr_commenta "$numero" "Catena, unione: milestone unita in \`$base\` e chiusa."
+      else
+        bloccato "i controlli sono verdi ma non riesco a unire la pull request #$numero."
+      fi
       bash "$CATENA/scripts/coda.sh"; exit 0
     fi
     soggetto=$(titolo_squash "$titolo" "$tipo" "$issue")
@@ -80,6 +117,10 @@ if [ "$ESITO" = success ]; then
     corpo=""; [ -z "$issue" ] || corpo=$(riferimento_issue "$issue" "$base")
     if pf_pr_unisci "$numero" squash "$soggetto" "$corpo"; then
       [ -z "$issue" ] || issue_unita "$issue" "$base" "Unita in \`$base\`."
+      # Un task di una milestone: il prossimo task, o la PR della milestone verso develop
+      if [ -n "$issue" ] && [ -n "$(milestone_da_ramo "$base")" ]; then
+        bash "$CATENA/scripts/milestone.sh" avanti "$issue" || avviso "milestone: passo avanti non riuscito"
+      fi
     else
       bloccato "i controlli sono verdi ma non riesco a unire la pull request #$numero."
     fi

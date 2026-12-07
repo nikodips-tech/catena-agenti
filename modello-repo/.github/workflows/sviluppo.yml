@@ -25,7 +25,7 @@ on:
       passo:
         description: Passo della catena
         type: choice
-        options: [avvio, team-leader, developer, revisore, editor, chiusura, retrospettiva, applica, chiusura-retrospettiva]
+        options: [avvio, team-leader, developer, revisore, editor, chiusura, retrospettiva, applica, chiusura-retrospettiva, conflitti]
         required: true
       issue:
         description: Numero dell'issue principale
@@ -78,7 +78,7 @@ jobs:
     secrets: inherit
 
   agente:
-    if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["team-leader","developer","revisore","editor","retrospettiva","applica"]'), inputs.passo)
+    if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["team-leader","developer","revisore","editor","retrospettiva","applica","conflitti"]'), inputs.passo)
     permissions:
       contents: write
       issues: write

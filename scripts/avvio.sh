@@ -57,7 +57,7 @@ if in_corso "$etichette"; then
   exit 0
 fi
 
-ramo=$(ramo_di "$ISSUE" "$tipo"); base=$(base_di "$tipo")
+ramo=$(ramo_di "$ISSUE" "$tipo"); base=$(base_di "$tipo" "$ISSUE")
 
 # Con una pull request aperta non si riparte: decide il proprietario (unirla o chiuderla)
 pr=$(pf_pr_aperta "$ramo" "$base" | jq -r '.numero // empty')

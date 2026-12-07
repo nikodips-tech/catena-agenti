@@ -46,6 +46,23 @@ pf_issue_aperte() {
     --jq '[.[] | {numero: .number, etichette: [.labels[].name], aggiornata: .updatedAt}]'
 }
 
+# ---------------------------------------------------------------- milestone
+# pf_issue_milestone <issue>: JSON {numero, titolo, descrizione} o vuoto
+pf_issue_milestone() {
+  gh issue view "$1" --json milestone \
+    --jq '.milestone | select(. != null) | {numero: .number, titolo: .title, descrizione: (.description // "")}'
+}
+# pf_milestone <numero>: JSON {numero, titolo, descrizione, stato}
+pf_milestone() {
+  gh api "repos/$GH_REPO/milestones/$1" --jq '{numero: .number, titolo: .title, descrizione: (.description // ""), stato: .state}'
+}
+# pf_milestone_issue <numero> <open|closed|all>: JSON [{numero, titolo, etichette[]}], senza le PR
+pf_milestone_issue() {
+  gh api --paginate "repos/$GH_REPO/issues?milestone=$1&state=$2&per_page=100" \
+    --jq '.[] | select(.pull_request == null) | {numero: .number, titolo: .title, etichette: [.labels[].name]}' | jq -s 'sort_by(.numero)'
+}
+pf_milestone_chiudi() { gh api -X PATCH "repos/$GH_REPO/milestones/$1" -f state=closed --silent; }
+
 # ---------------------------------------------------------------- passi della catena
 # pf_passo_avvia <passo> <issue> [sottotask] [tentativo] [file nota]: il wrapper sviluppo.yml del progetto
 pf_passo_avvia() {
@@ -68,6 +85,23 @@ pf_esecuzioni_attive() {
 # ---------------------------------------------------------------- rami e pull request
 pf_ramo_esiste() { gh api "repos/$GH_REPO/branches/$1" --silent > /dev/null 2>&1; }
 pf_ramo_cancella() { gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$1" > /dev/null 2>&1 || true; }
+# pf_ramo_crea <ramo> <da>: il ramo nuovo sulla testa di <da> (App)
+pf_ramo_crea() {
+  con_app gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/heads/$1" -f sha="$(pf_testa_ramo "$2")" --silent
+}
+# pf_ramo_unisci <ramo> <da>: merge di <da> in <ramo> lato server (App). Stampa unito,
+# niente (era già dentro) o conflitto; esce con 1 per ogni altro errore
+pf_ramo_unisci() {
+  local uscita
+  uscita=$(con_app gh api -X POST "repos/$GH_REPO/merges" -f base="$1" -f head="$2" \
+    -f commit_message="Merge $2 in $1" -i 2>&1 | sed -n 1p || true)
+  case "$uscita" in
+    *201*) echo unito ;;
+    *204*) echo niente ;;
+    *409*) echo conflitto ;;
+    *) errore "merge di $2 in $1: $uscita"; return 1 ;;
+  esac
+}
 # push del ramo corrente: con l'App se APP_TOKEN c'è (fa partire la CI), altrimenti col token di Actions
 pf_push() {
   if [ -n "${APP_TOKEN:-}" ]; then
@@ -89,6 +123,8 @@ pf_pr_apri() {
     con_app gh pr create --base "$2" --head "$1" --title "$3" --body-file "$4" | sed -E 's#.*/##'
   fi
 }
+# pf_pr_aperte_verso <base>: i numeri delle PR aperte verso quella base
+pf_pr_aperte_verso() { gh pr list --base "$1" --state open --json number --jq '.[].number'; }
 pf_pr_etichetta_aggiungi() { gh pr edit "$1" --add-label "$2" > /dev/null; }
 pf_pr_etichetta_togli() { gh pr edit "$1" --remove-label "$2" > /dev/null 2>&1 || true; }
 pf_pr_commenta() { gh pr comment "$1" --body "$2"; }

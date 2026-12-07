@@ -8,7 +8,7 @@ stato=$(cat "$ESITO_DIR/stato" 2> /dev/null || echo mancante)
 cons=$(cat "$ESITO_DIR/consumo.txt" 2> /dev/null || echo "consumo non disponibile")
 avvisi=$(cat "$ESITO_DIR/avvisi.md" 2> /dev/null || true)
 etichette=$(pf_issue_etichette "$ISSUE"); tipo=$(tipo_issue "$etichette")
-ramo=$(ramo_di "$ISSUE" "$tipo"); base=$(base_di "$tipo")
+ramo=$(ramo_di "$ISSUE" "$tipo"); base=$(base_di "$tipo" "$ISSUE")
 pausa_limite editor
 
 if [ "$stato" = ok ]; then

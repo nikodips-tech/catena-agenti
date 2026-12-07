@@ -36,11 +36,16 @@ permissions:
 
 jobs:
   # Il token della App si prova qui, nell'environment `agenti`: se non si ottiene, il
-  # preflight lo dice subito invece di scoprirlo alla chiusura
+  # preflight lo dice subito invece di scoprirlo alla chiusura. Con lo stesso token, per un task
+  # in una milestone, il ramo della milestone (scripts/milestone.sh prepara)
   app:
     runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 5
     environment: agenti
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
     outputs:
       ok: ${{ steps.app.outcome == 'success' && 'si' || 'no' }}
     steps:
@@ -50,7 +55,37 @@ jobs:
         with:
           client-id: ${{ vars.AGENTI_CLIENT_ID }}
           private-key: ${{ secrets.AGENTI_APP_KEY }}
-          permission-contents: read
+          permission-contents: write
+
+      - name: La catena
+        if: steps.app.outcome == 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.catena_repo }}
+          ref: ${{ job.workflow_sha || 'manca-job.workflow_sha' }}   # runner >= 2.334: mai master per ripiego
+          path: catena
+          token: ${{ secrets.CATENA_TOKEN || github.token }}
+          persist-credentials: false
+
+      - name: Il progetto
+        if: steps.app.outcome == 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          sparse-checkout: .catena/config.yml
+          persist-credentials: false
+
+      - name: Ramo della milestone
+        if: steps.app.outcome == 'success'
+        continue-on-error: true
+        env:
+          CATENA: ${{ github.workspace }}/catena
+          REPO_DIR: ${{ github.workspace }}/repo
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PIATTAFORMA: github
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: bash "$CATENA/scripts/milestone.sh" prepara "${{ inputs.issue }}"
 
   avvio:
     needs: app
