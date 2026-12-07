@@ -4,12 +4,13 @@
 #
 # Le PR di release non hanno la verifica sulla PR: parte all'approvazione del proprietario,
 # dentro rilascio.yml (job `verifica`, con le immagini), e dà il check alla PR.
+# Le PR dei task di una milestone vanno verso il suo ramo `milestone/<n>` (docs/milestone.md).
 name: Verifica
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    branches: [develop, master]
+    branches: [develop, master, "milestone/**"]
   workflow_dispatch:
     inputs:
       immagini:

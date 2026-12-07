@@ -21,7 +21,7 @@ avvisi=$(cat "$ESITO_DIR/avvisi.md" 2> /dev/null || true)
 messaggio=$(cat "$ESITO_DIR/messaggio.md" 2> /dev/null || echo "il developer non ha prodotto un risultato")
 motivo=$(head -n 1 "$ESITO_DIR/motivo.txt" 2> /dev/null | cut -c1-250 || true); [ -n "$motivo" ] || motivo="nessun risultato dal developer"
 etichette=$(pf_issue_etichette "$ISSUE"); tipo=$(tipo_issue "$etichette")
-ramo=$(ramo_di "$ISSUE" "$tipo"); base=$(base_di "$tipo"); pref=$(prefisso_di "$tipo")
+ramo=$(ramo_di "$ISSUE" "$tipo"); base=$(base_di "$tipo" "$ISSUE"); pref=$(prefisso_di "$tipo")
 diretto=0; [ "$SOTTOTASK" != "$ISSUE" ] || diretto=1
 
 bloccato() {

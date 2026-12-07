@@ -13,7 +13,7 @@ on:
   workflow_call:
     inputs:
       ruolo:
-        description: team-leader | developer | revisore | editor | retrospettiva | applica
+        description: team-leader | developer | revisore | editor | retrospettiva | applica | conflitti
         type: string
         required: true
       issue:
@@ -46,6 +46,9 @@ on:
       CATENA_TOKEN:
         description: Solo se il repository della catena è privato
         required: false
+      AGENTI_APP_KEY:
+        description: La chiave dell'App, per il ruolo conflitti (job rilancia)
+        required: false
 
 permissions:
   contents: read
@@ -66,7 +69,7 @@ jobs:
     runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
     # Il tetto di tempo del ruolo sta sul passo di Claude (sotto); il job ha 15 minuti in più
     # per dipendenze, raccolta e controlli, così la raccolta scrive sempre il suo esito
-    timeout-minutes: ${{ fromJSON('{"team-leader":35,"developer":70,"revisore":40,"editor":30,"retrospettiva":35,"applica":40}')[inputs.ruolo] }}
+    timeout-minutes: ${{ fromJSON('{"team-leader":35,"developer":70,"revisore":40,"editor":30,"retrospettiva":35,"applica":40,"conflitti":55}')[inputs.ruolo] }}
     permissions:
       contents: read
       issues: read
@@ -103,7 +106,7 @@ jobs:
 
       # Cache delle dipendenze (chiave `cache`): solo lettura, il codice dell'agente non la scrive
       - id: cache
-        if: inputs.ruolo == 'developer'
+        if: contains(fromJSON('["developer","conflitti"]'), inputs.ruolo)
         run: bash "$CATENA/scripts/ci/cache.sh"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.cache.outputs.chiave != ''
@@ -114,14 +117,14 @@ jobs:
 
       # Il container su ghcr.io: login, pull e logout prima di Claude
       - name: Immagine del container
-        if: inputs.ruolo == 'developer'
+        if: contains(fromJSON('["developer","conflitti"]'), inputs.ruolo)
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash "$CATENA/scripts/immagine.sh"
 
       # Le dipendenze prima di Claude: così il loro output non entra nel suo contesto
       - name: Dipendenze
-        if: inputs.ruolo == 'developer'
+        if: contains(fromJSON('["developer","conflitti"]'), inputs.ruolo)
         run: bash "$CATENA/scripts/controlli.sh" installa
 
       - name: Claude Code
@@ -130,7 +133,7 @@ jobs:
       # Nessun GH_TOKEN in questo passo: Claude vede solo il checkout.
       # Stessi tetti di scripts/ruoli.sh e docs/specifica.md
       - name: Agente
-        timeout-minutes: ${{ fromJSON('{"team-leader":20,"developer":55,"revisore":25,"editor":15,"retrospettiva":20,"applica":25}')[inputs.ruolo] }}
+        timeout-minutes: ${{ fromJSON('{"team-leader":20,"developer":55,"revisore":25,"editor":15,"retrospettiva":20,"applica":25,"conflitti":40}')[inputs.ruolo] }}
         continue-on-error: true
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -159,6 +162,8 @@ jobs:
   esito:
     needs: agente
     if: ${{ !cancelled() }}
+    outputs:
+      ramo: ${{ steps.esito.outputs.ramo }}
     runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 10
     permissions:
@@ -192,3 +197,45 @@ jobs:
 
       - name: Esito
         run: bash "$CATENA/scripts/esito-${{ inputs.ruolo }}.sh"
+        id: esito
+
+  # Conflitti della milestone risolti: il push del merge è del token di Actions, che non fa
+  # partire la verifica della PR; un commit vuoto dell'App sì (scripts/rilancia.sh)
+  rilancia:
+    needs: esito
+    if: inputs.ruolo == 'conflitti' && needs.esito.outputs.ramo != ''
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 10
+    environment: agenti
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        id: app
+        with:
+          client-id: ${{ vars.AGENTI_CLIENT_ID }}
+          private-key: ${{ secrets.AGENTI_APP_KEY }}
+          permission-contents: write
+
+      - name: La catena
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.catena_repo }}
+          ref: ${{ job.workflow_sha || 'manca-job.workflow_sha' }}   # runner >= 2.334: mai master per ripiego
+          path: catena
+          token: ${{ secrets.CATENA_TOKEN || github.token }}
+          persist-credentials: false
+
+      - name: Il progetto
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          fetch-depth: 0
+
+      - name: Rilancia la verifica
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          APP_NOME: ${{ steps.app.outputs.app-slug }}
+        run: bash "$CATENA/scripts/rilancia.sh" "${{ needs.esito.outputs.ramo }}"

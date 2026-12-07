@@ -37,6 +37,7 @@ richiamano. Chi cambia un comportamento cambia prima questo file.
 | Editor | haiku | 15 | 15 min | Read, Glob, Grep, Write, Edit | documentazione |
 | Retrospettiva | opus | 30 | 20 min | Read, Glob, Grep, Write | `esito.json`: riassunto, consigli per il progetto (con il file) e per la catena, di un giro con problemi |
 | Applica | sonnet | 40 | 25 min | Read, Glob, Grep, Write, Edit | i consigli approvati dal proprietario, solo in `CLAUDE.md`, `.claude/`, `.catena/config.yml`, `docs/`, `README.md` |
+| Conflitti | sonnet | 50 | 40 min | Read, Glob, Grep, Write, Edit, Bash su `esegui.sh` e `controlli.sh` | i conflitti tra develop e il ramo di una milestone (`docs/milestone.md`) |
 | Product owner | opus | — | — | lettura + gh issue | issue pronte; **fuori dai workflow** |
 
 Modello e turni si possono cambiare per progetto in `.catena/config.yml` (`modello_<ruolo>`,
