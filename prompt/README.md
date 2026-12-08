@@ -1,6 +1,6 @@
 # I prompt da incollare in Claude Code
 
-Quattro prompt per i progetti, uno per il repository della catena. Ognuno in una **nuova
+Cinque prompt per i progetti, uno per il repository della catena. Ognuno in una **nuova
 sessione** di Claude Code. Sostituisci `<CARTELLA>` con il percorso di una copia locale della
 catena (clone o cartella estratta), che serve solo per leggere i documenti: i progetti usano
 la catena da GitHub.
@@ -44,6 +44,15 @@ proprietario. Sessione aperta **nella cartella del repository**:
 
 ```
 Leggi <CARTELLA>/prompt/4-passa-a-v3.md ed eseguilo in questo repository. La cartella della catena è <CARTELLA>.
+```
+
+## 5. Allineare un progetto v3 al modello
+
+Quando la catena cambia i workflow del modello (identici in tutti i progetti). Sessione aperta
+**nella cartella del repository**:
+
+```
+Leggi <CARTELLA>/prompt/5-allinea-al-modello.md ed eseguilo in questo repository. La cartella della catena è <CARTELLA>.
 ```
 
 ## 0. Pubblicare la catena (una volta sola)
