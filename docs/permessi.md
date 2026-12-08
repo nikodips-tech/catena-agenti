@@ -87,8 +87,9 @@ per questo i tre file del progetto li dichiarano job per job. Dentro la catena:
 | release, tag-master | environment `agenti` | l'App |
 | `deploy.sh` | `contents: read`, environment `staging` o `produzione` | i segreti dell'environment; non costruisce |
 
-All'approvazione `rilascio.yml` del progetto chiama direttamente la verifica e poi l'unione
-(environment `agenti`, l'App): per questo il file dà in cima l'unione dei permessi di tutti i
+All'approvazione `rilascio.yml` del progetto chiama direttamente la verifica; l'unione
+(environment `agenti`, l'App) la fa poi `sviluppo.yml` al `workflow_run` della corsa, perché
+l'evento della review gira su `refs/pull/N/merge` e l'environment non lo ammette. Per questo il file dà in cima l'unione dei permessi di tutti i
 workflow della catena che chiama, e ogni job li restringe.
 
 ### Environment `staging` e `produzione`

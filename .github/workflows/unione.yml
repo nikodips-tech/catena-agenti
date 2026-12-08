@@ -22,7 +22,7 @@ on:
         type: string
         required: true
       master:
-        description: "si: unisce anche verso master (solo dalla verifica all'approvazione, rilascio.yml del progetto)"
+        description: "si: unisce anche verso master (solo dopo la verifica all'approvazione: workflow_run della corsa di Rilascio, sviluppo.yml del progetto)"
         type: string
         default: "no"
       catena_repo:

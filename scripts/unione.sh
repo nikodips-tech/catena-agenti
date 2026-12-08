@@ -6,7 +6,7 @@
 #   avanti il ramo si aggiorna (push dell'App: la verifica riparte) e non si unisce. Rossa →
 #   una riparazione del developer (una volta), poi `turn-human`.
 # - Verso master (release/* o hotfix/*), solo con MASTER=si (la verifica all'approvazione,
-#   rilascio.yml del progetto): verde → si unisce (merge commit) solo se il
+#   rilascio.yml del progetto, poi il workflow_run di sviluppo.yml): verde → si unisce (merge commit) solo se il
 #   proprietario ha approvato l'ultimo commit e master è antenato della testa della PR.
 # - Milestone (docs/milestone.md): un task torna nel ramo milestone/<n> come verso develop
 #   (squash), poi milestone.sh avanti; il ramo della milestone entra in develop con un merge
@@ -29,6 +29,13 @@ for base in $basi; do
 done
 [ -n "$pr" ] || { log "nessuna pull request aperta per $RAMO"; exit 0; }
 [ "$(jq -r .sha <<< "$pr")" = "$SHA" ] || { log "la verifica è di un commit superato"; exit 0; }
+# Dalla corsa di Rilascio dell'approvazione (sviluppo.yml, workflow_run): conta solo la PR verso
+# master e solo se il job della verifica ha girato; l'esito è il suo, non quello della corsa
+if [ "${MASTER:-no}" = si ]; then
+  [ "$base" = "$RAMO_PRODUZIONE" ] || { log "la corsa $RUN_CI è per master, la PR #$(jq -r .numero <<< "$pr") va verso $base"; exit 0; }
+  ESITO=$(pf_ci_job_esito "$RUN_CI" "verifica / verifica")
+  case "$ESITO" in success|failure|timed_out) ;; *) log "nella corsa $RUN_CI la verifica non ha girato (${ESITO:-assente})"; exit 0 ;; esac
+fi
 numero=$(jq -r .numero <<< "$pr"); etichette_pr=$(jq -r '.etichette | join(" ")' <<< "$pr")
 # Verso develop serve l'etichetta; verso master decide l'approvazione del proprietario
 if [ "$base" != "$RAMO_PRODUZIONE" ]; then

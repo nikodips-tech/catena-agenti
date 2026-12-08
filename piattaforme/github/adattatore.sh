@@ -155,6 +155,8 @@ pf_pr_json() {
 
 # ---------------------------------------------------------------- CI
 pf_ci_falliti() { gh run view "$1" --json jobs --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | "- \(.name): \(.url)"'; }
+# pf_ci_job_esito <corsa> <nome del job>: la sua conclusione (success, failure, skipped…) o vuoto
+pf_ci_job_esito() { gh run view "$1" --json jobs --jq ".jobs[] | select(.name == \"$2\") | .conclusion" | sed -n 1p; }
 pf_ci_log_falliti() { gh run view "$1" --log-failed 2> /dev/null | tail -c 6000 || true; }
 # pf_ci_artifact <corsa> <nome> <cartella>: scarica l'artifact di una corsa (serve actions: read)
 pf_ci_artifact() { gh run download "$1" -n "$2" -D "$3" > /dev/null 2>&1; }
