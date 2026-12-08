@@ -7,7 +7,8 @@
 #   issues labeled `retrospective-approved` → avvio: applica i consigli della retrospettiva (solo il proprietario)
 #   issue_comment del proprietario su un'issue `turn-human` → avvio (la risposta fa ripartire)
 #   workflow_dispatch             → un passo della catena (lo usano gli script, o un avvio a mano)
-#   workflow_run della verifica         → unione delle pull request con `unione-automatica`
+#   workflow_run della verifica   → unione delle pull request con `unione-automatica`
+#   workflow_run del rilascio     → dopo la verifica all'approvazione (PR di release o hotfix): unione in master
 #   pull_request closed           → ordine dopo un'unione o una chiusura; `in-develop` alle issue citate
 #   schedule                      → guardiano: riprende le issue ferme, avvia la coda
 #
@@ -44,7 +45,7 @@ on:
         type: string
         default: ""
   workflow_run:
-    workflows: [Verifica]
+    workflows: [Verifica, Rilascio]
     types: [completed]
   pull_request:
     types: [closed]
@@ -111,7 +112,10 @@ jobs:
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion != 'cancelled' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'workflow_dispatch')
+      ((github.event.workflow_run.name == 'Verifica' &&
+        (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'workflow_dispatch')) ||
+       (github.event.workflow_run.name == 'Rilascio' && github.event.workflow_run.event == 'pull_request_review' &&
+        (startsWith(github.event.workflow_run.head_branch, 'release/') || startsWith(github.event.workflow_run.head_branch, 'hotfix/'))))
     concurrency:
       group: catena-unione-${{ github.event.workflow_run.head_branch }}
       cancel-in-progress: false
@@ -126,6 +130,8 @@ jobs:
       sha: ${{ github.event.workflow_run.head_sha }}
       esito: ${{ github.event.workflow_run.conclusion }}
       run_id: ${{ github.event.workflow_run.id }}
+      # La verifica all'approvazione di una PR di release o di hotfix (rilascio.yml): l'unica che unisce in master
+      master: ${{ github.event.workflow_run.event == 'pull_request_review' && 'si' || 'no' }}
     secrets: inherit
 
   pr-chiusa:

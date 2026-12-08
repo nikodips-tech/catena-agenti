@@ -42,8 +42,10 @@ Per il proprietario il rilascio è **approvare la PR** (di release o di hotfix),
    `sha-<testa>`. Una verifica avviata a mano sul ramo (`workflow_dispatch`) non basterebbe:
    GitHub non conta i suoi check per la PR, e le corse avviate dal token di Actions non fanno
    partire altri workflow.
-3. Nella stessa corsa, dopo la verifica, il job `unione` (`master: si`: è l'unico che unisce in
-   master). Verde: unisce in master con un **merge commit**, solo se il proprietario ha
+3. A corsa finita, il `workflow_run` di `sviluppo.yml` fa partire l'unione (`master: si`: è
+   l'unica che unisce in master), con l'esito del job `verifica / verifica`. Non sta nella
+   corsa della review: lì il ref è `refs/pull/N/merge` e l'environment `agenti`, che ammette
+   solo develop e master, lo rifiuta. Verde: unisce in master con un **merge commit**, solo se il proprietario ha
    approvato **l'ultimo commit** della PR e master è antenato della sua testa (altrimenti lo
    scrive sulla PR: va riportato prima). Rossa: arriva la segnalazione e master resta com'è.
    Un commit nuovo sulla PR annulla l'approvazione: va rifatta.

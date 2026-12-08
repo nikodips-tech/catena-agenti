@@ -3,7 +3,7 @@
 #   push in develop       → release (PR release/x.y.z), cache delle dipendenze, staging
 #   push in master        → tag x.y.z, issue chiuse, riporto in develop
 #   push di un tag x.y.z  → immagini con il tag e `.catena/deploy.sh produzione`
-#   approvazione          → verifica con le immagini sulla PR di release o di hotfix, poi unione in master
+#   approvazione          → verifica con le immagini sulla PR di release o di hotfix (poi l'unione in master, sviluppo.yml)
 #   a mano                → staging-accendi, staging-spegni, produzione (con la versione)
 name: Rilascio
 
@@ -58,7 +58,9 @@ jobs:
     secrets: inherit
 
   # L'approvazione del proprietario su una PR di release o di hotfix: la verifica con le immagini
-  # gira qui, dentro l'evento della PR, così il check `verifica / verifica` vale per la PR
+  # gira qui, dentro l'evento della PR, così il check `verifica / verifica` vale per la PR.
+  # L'unione in master no: l'evento della PR non entra nell'environment `agenti` (il ref è
+  # refs/pull/N/merge). La fa sviluppo.yml, al workflow_run di questa corsa
   verifica:
     if: >-
       github.event_name == 'pull_request_review' && github.event.review.state == 'approved' &&
@@ -69,19 +71,6 @@ jobs:
     uses: nikodips-tech/catena-agenti/.github/workflows/verifica.yml@v3
     with:
       immagini: si
-    secrets: inherit
-
-  # Poi l'App unisce in master, se la verifica è verde e l'approvazione è sull'ultimo commit
-  unione:
-    needs: verifica
-    if: always() && needs.verifica.result != 'skipped' && needs.verifica.result != 'cancelled'
-    uses: nikodips-tech/catena-agenti/.github/workflows/unione.yml@v3
-    with:
-      ramo: ${{ github.event.pull_request.head.ref }}
-      sha: ${{ github.event.pull_request.head.sha }}
-      esito: ${{ needs.verifica.result }}
-      run_id: ${{ github.run_id }}
-      master: si
     secrets: inherit
 
   manuale:
