@@ -67,9 +67,13 @@ done
 if git merge-base --is-ancestor "$COMMIT" "origin/$RAMO_SVILUPPO"; then
   echo "$RAMO_SVILUPPO ha già $RAMO_PRODUZIONE"
 else
-  pr=$(gh pr list -R "$GH_REPO" --head "$RAMO_PRODUZIONE" --base "$RAMO_SVILUPPO" --state open --json number --jq '.[0].number // empty')
+  # Mai `master` come ramo della PR: con "cancella i rami dopo il merge" GitHub cancellerebbe
+  # master all'unione. Un ramo proprio sul commit del tag, che il merge si porta via
+  riporto="riporto/$versione"
+  git push -q origin "$COMMIT:refs/heads/$riporto" 2> /dev/null || echo "ramo $riporto già presente"
+  pr=$(gh pr list -R "$GH_REPO" --head "$riporto" --base "$RAMO_SVILUPPO" --state open --json number --jq '.[0].number // empty')
   if [ -z "$pr" ]; then
-    pr=$(gh pr create -R "$GH_REPO" --head "$RAMO_PRODUZIONE" --base "$RAMO_SVILUPPO" \
+    pr=$(gh pr create -R "$GH_REPO" --head "$riporto" --base "$RAMO_SVILUPPO" \
       --title "Riporta $versione in $RAMO_SVILUPPO" \
       --body "Riporto automatico di \`$RAMO_PRODUZIONE\` in \`$RAMO_SVILUPPO\` dopo il tag $versione." | grep -oE '[0-9]+$')
   fi
