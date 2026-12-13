@@ -22,7 +22,10 @@ gh() {
     "api -X POST repos/prova/prova/issues/"*"/comments"*) n=${4%/comments}; n=${n##*/}; echo "commento $n $(tr '\n' ' ' <<< "$corpo")" >> $E/azioni ;;
     "api -X POST repos/prova/prova/issues "*) n=$(($(cat $E/prossima 2> /dev/null || echo 300))); echo $((n + 1)) > $E/prossima
       iss "$n" "$titolo" "$corpo" "${et#,}"; echo "crea $n $titolo" >> $E/azioni; jq -r "$f" $E/issue-$n.json ;;
-    "api repos/prova/prova/issues/"*) n=${2##*/}; if [ -n "$f" ]; then jq -rc "$f" $E/issue-$n.json; else cat $E/issue-$n.json; fi ;;
+    "api repos/prova/prova/issues/"*) n=${2##*/}
+      # $E/intanto: dopo questa lettura l'issue cambia, come se l'avesse scritta un altro giro
+      if [ -e $E/intanto ]; then jq -rc "$f" $E/issue-$n.json; mv $E/intanto $E/issue-$n.json; return 0; fi
+      if [ -n "$f" ]; then jq -rc "$f" $E/issue-$n.json; else cat $E/issue-$n.json; fi ;;
     "api repos/prova/prova/branches/"*) [ -e $E/ramo ] ;;
     "api repos/prova/prova/compare/"*) echo 2 ;;
     "workflow run"*) echo "avvio $*" | grep -oE -- '--ref [^ ]+ -f azione=[a-z]+ -f numero=[0-9]+' >> $E/azioni ;;
@@ -83,6 +86,10 @@ uguale "epic: una casella lunga dà un titolo che GitHub accetta, il testo inter
 uguale "epic: alla chiusura di una pull request il passo dopo parte dal ramo predefinito" "$(cat $E/azioni)" "--ref develop -f azione=analisi -f numero=300"
 : > $E/azioni; GITHUB_REF_NAME=prova avvia_analisi 300 2> /dev/null
 uguale "epic: altrimenti dal ramo di questa esecuzione" "$(cat $E/azioni)" "--ref prova -f azione=analisi -f numero=300"
+
+iss 80 "Insieme" "- [ ] #300 Uno" epic,vai; mv $E/issue-80.json $E/intanto
+iss 80 "Insieme" "- [ ] Uno" epic,vai; : > $E/azioni
+uguale "epic: due giri insieme, la casella già presa da un altro non fa una seconda issue" "$(epic_avanti 80 2> /dev/null) $(grep -c '^crea' $E/azioni) $(jq -r .body $E/issue-80.json)" "task 300 0 - [ ] #300 Uno"
 
 iss 60 "Piccola" "- [ ] #300 Uno
 - [ ] #301 Due

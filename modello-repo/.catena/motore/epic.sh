@@ -45,13 +45,13 @@ epic_md() { gh_r api "repos/$GH_REPO/issues/$1" --jq '"# Epic: \(.title) (#\(.nu
 # Variabili: APP_TOKEN per la pull request finale (senza, la apre la guardia).
 epic_avanti() {
   local e=$1 chiusa=${2:-0} dati titolo ramo f="$TMP_BASE/epic-$1.md" voce="$TMP_BASE/epic-voce.md"
-  local cambiato=0 ln riga k testo sdati nuova creata avanti corpo="$TMP_BASE/corpo-epic.md"
+  local cambiato=0 ln riga k testo sdati nuova creata avanti letto adesso corpo="$TMP_BASE/corpo-epic.md"
   dati=$(dati_numero "$e") || return 1
   [ "$(jq -r .stato <<< "$dati")" = open ] || return 0
   ha_etichetta "$dati" "$E_EPIC" && ha_etichetta "$dati" "$E_VAI" || return 0
   if ha_etichetta "$dati" "$E_DOMANDA" || ha_etichetta "$dati" "$E_FERMO"; then return 0; fi
   titolo=$(jq -r .titolo <<< "$dati")
-  jq -r .corpo <<< "$dati" | tr -d '\r' > "$f"
+  letto=$(jq -r .corpo <<< "$dati"); tr -d '\r' <<< "$letto" > "$f"
   ramo=$(epic_base "$e" "$(cat "$f")")
   salva() { [ "$cambiato" = 0 ] || gh_r api -X PATCH "repos/$GH_REPO/issues/$e" -F "body=@$f" --silent; }
 
@@ -76,13 +76,17 @@ epic_avanti() {
     testo=$(sed -E 's/^[[:space:]]*[-*][[:space:]]+\[ \][[:space:]]+//' <<< "$riga")
     { printf 'Task dell'\''epic #%s «%s».\n\n%s\n\n' "$e" "$titolo" "$testo"
       printf 'Da dettagliare guardando l'\''epic e il codice com'\''è adesso, dopo i task già fatti.\n\n<!-- catena:epic %s -->\n' "$e"; } > "$voce"
+    # Due passaggi insieme (la guardia e un'unione, o il via del proprietario) farebbero due
+    # issue della stessa casella: se intanto il testo è cambiato si riparte da quello nuovo
+    adesso=$(dati_numero "$e") || return 1
+    if [ "$(jq -r .corpo <<< "$adesso")" != "$letto" ]; then epic_avanti "$e" "$chiusa"; return; fi
     creata=$(gh_r api -X POST "repos/$GH_REPO/issues" -f "title=${testo:0:200}" -F "body=@$voce" \
       -f "labels[]=$E_ANALISI" -f "labels[]=$E_VAI" --jq '"\(.number) \(.id)"') || { salva; return 1; }
     nuova=${creata%% *}
     [ -n "$nuova" ] || { salva; return 1; }
-    gh api -X POST "repos/$GH_REPO/issues/$e/sub_issues" -F "sub_issue_id=${creata##* }" --silent > /dev/null 2>&1 || true
     sed -i -E "${ln}s/\[ \][[:space:]]+/[ ] #$nuova /" "$f"; cambiato=1
     salva
+    gh api -X POST "repos/$GH_REPO/issues/$e/sub_issues" -F "sub_issue_id=${creata##* }" --silent > /dev/null 2>&1 || true
     log "epic $e: creata la #$nuova «$testo»"
     avvia_analisi "$nuova" > /dev/null || true
     echo "analisi $nuova"
