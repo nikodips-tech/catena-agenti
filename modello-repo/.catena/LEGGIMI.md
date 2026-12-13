@@ -174,8 +174,8 @@ L'unione guarda anche due tipi di pull request che non nascono da un'issue con `
   `develop`) è in `docs/rilascio.md` di catena-agenti.
 
 Una pull request unita in `develop` segna `in-develop` le issue che cita con «Refs #n»: le
-chiude il rilascio. Se chiudi senza unire una pull request della catena, l'issue va in
-`fermo`: la catena non riapre da sola un lavoro che hai scartato.
+chiude il rilascio. Se chiudi senza unire una pull request della catena, l'issue (o
+l'epic) va in `fermo`: la catena non riapre da sola un lavoro che hai scartato.
 
 ## Consumi
 

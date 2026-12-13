@@ -99,7 +99,7 @@ sostituisce (passo H); se il progetto non ha niente, non creare niente.
 
 ## F. Etichette
 
-Undici, da creare con `gh label create` (comando in `docs/permessi.md`, «Etichette»): `vai`,
+Dodici, da creare con `gh label create` (comando in `docs/permessi.md`, «Etichette»): `vai`,
 `analisi`, `epic`, `in-corso`, `domanda`, `fermo`, `catena`, `task`, `bug`, `hotfix`,
 `unione-automatica`, `in-develop`. Non metterne nessuna su un'issue.
 

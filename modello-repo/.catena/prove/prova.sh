@@ -407,6 +407,9 @@ uguale "chiusa: fuori da develop non segna niente" "$(cat $G/azioni)" ""
 i 5 catena,in-corso > $G/issue-5.json; i 118 in-corso,vai > $G/issue-118.json
 gira $M/chiusa.sh 5 catena/118 develop false
 uguale "chiusa: pull request della catena scartata, l'issue va in fermo" "$(grep -c 'etichetta issues/118 labels\[\]=fermo' $G/azioni) $(grep -c 'catena:fermo' $G/azioni)" "1 1"
+i 50 epic,vai > $G/issue-50.json
+gira $M/chiusa.sh 5 epic/50 develop false
+uguale "chiusa: pull request di un'epic scartata, l'epic va in fermo e non la riapre nessuno" "$(grep -c 'etichetta issues/50 labels\[\]=fermo' $G/azioni) $(grep -c 'catena:fermo' $G/azioni)" "1 1"
 i 118 task > $G/issue-118.json
 gira $M/chiusa.sh 5 catena/118 develop true
 uguale "chiusa: unita dalla catena, già a posto" "$(cat $G/azioni)" ""

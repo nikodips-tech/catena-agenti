@@ -25,7 +25,7 @@ gh() {
     "api repos/prova/prova/issues/"*) n=${2##*/}; if [ -n "$f" ]; then jq -rc "$f" $E/issue-$n.json; else cat $E/issue-$n.json; fi ;;
     "api repos/prova/prova/branches/"*) [ -e $E/ramo ] ;;
     "api repos/prova/prova/compare/"*) echo 2 ;;
-    "workflow run"*) echo "avvio $*" | grep -oE 'azione=[a-z]+ -f numero=[0-9]+' >> $E/azioni ;;
+    "workflow run"*) echo "avvio $*" | grep -oE -- '--ref [^ ]+ -f azione=[a-z]+ -f numero=[0-9]+' >> $E/azioni ;;
     "issue close "*) jq '.state = "closed"' $E/issue-$3.json > $E/t && mv $E/t $E/issue-$3.json; echo "chiude $3" >> $E/azioni ;;
     "pr list"*) cat $E/pr.json | { if [ -n "$f" ]; then jq -rc "$f"; else cat; fi; } ;;
     "pr create"*) echo "pr create" >> $E/azioni; echo "https://github.com/prova/prova/pull/400" ;;
@@ -75,6 +75,14 @@ uguale "epic: la pull request aspetta il controllo finale (segno nota) ed è del
   "$(grep -c '^commento 400 .*catena:nota' $E/azioni) $(grep -c '^etichetta 400 catena' $E/azioni)" "1 1"
 echo '[{"number":400,"headRefOid":"a","baseRefName":"develop","labels":[],"title":"t"}]' > $E/pr.json; : > $E/azioni
 uguale "epic: con la pull request già aperta non ne apre un'altra" "$(APP_TOKEN=finto epic_avanti 50 2> /dev/null)$(grep -c 'pr create' $E/azioni)" "0"
+
+iss 70 "Lunga" "- [ ] $(printf 'è%.0s' $(seq 1 300))" epic,vai; : > $E/azioni
+uguale "epic: una casella lunga dà un titolo che GitHub accetta, il testo intero resta nell'issue" \
+  "$(epic_avanti 70 2> /dev/null | cut -d' ' -f1) $(jq -r '.title | length <= 256' $E/issue-302.json) $(jq -r .body $E/issue-302.json | grep -c "$(printf 'è%.0s' $(seq 1 300))")" "analisi true 1"
+: > $E/azioni; PREDEFINITO=develop GITHUB_REF_NAME=epic/50 avvia_analisi 300 2> /dev/null
+uguale "epic: alla chiusura di una pull request il passo dopo parte dal ramo predefinito" "$(cat $E/azioni)" "--ref develop -f azione=analisi -f numero=300"
+: > $E/azioni; GITHUB_REF_NAME=prova avvia_analisi 300 2> /dev/null
+uguale "epic: altrimenti dal ramo di questa esecuzione" "$(cat $E/azioni)" "--ref prova -f azione=analisi -f numero=300"
 
 iss 60 "Piccola" "- [ ] #300 Uno
 - [ ] #301 Due

@@ -71,11 +71,12 @@ epic_avanti() {
       if ha_etichetta "$sdati" "$E_ANALISI"; then echo "analisi $k"; else echo "task $k"; fi
       return 0
     fi
-    # Casella senza issue: nasce adesso, da dettagliare
+    # Casella senza issue: nasce adesso, da dettagliare. GitHub rifiuta i titoli oltre 256
+    # caratteri: nel titolo il testo si taglia, nell'issue c'è tutto
     testo=$(sed -E 's/^[[:space:]]*[-*][[:space:]]+\[ \][[:space:]]+//' <<< "$riga")
     { printf 'Task dell'\''epic #%s «%s».\n\n%s\n\n' "$e" "$titolo" "$testo"
       printf 'Da dettagliare guardando l'\''epic e il codice com'\''è adesso, dopo i task già fatti.\n\n<!-- catena:epic %s -->\n' "$e"; } > "$voce"
-    creata=$(gh_r api -X POST "repos/$GH_REPO/issues" -f "title=$testo" -F "body=@$voce" \
+    creata=$(gh_r api -X POST "repos/$GH_REPO/issues" -f "title=${testo:0:200}" -F "body=@$voce" \
       -f "labels[]=$E_ANALISI" -f "labels[]=$E_VAI" --jq '"\(.number) \(.id)"') || { salva; return 1; }
     nuova=${creata%% *}
     [ -n "$nuova" ] || { salva; return 1; }

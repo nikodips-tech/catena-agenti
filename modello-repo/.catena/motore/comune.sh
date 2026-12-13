@@ -176,9 +176,13 @@ lavori_attivi() {
   done
   echo "$n"
 }
-# avvia_lavoro <n> [nota]: un lancio dell'agente, dallo stesso ramo di questa esecuzione
+# ramo_avvio: da dove parte il passo dopo. Lo stesso ramo di questa esecuzione, salvo quando il
+# workflow dice PREDEFINITO: alla chiusura di una pull request il ramo è la sua base (es.
+# `epic/<n>`) e l'environment della catena lo rifiuterebbe
+ramo_avvio() { echo "${PREDEFINITO:-${GITHUB_REF_NAME:-$RAMO_SVILUPPO}}"; }
+# avvia_lavoro <n> [nota]: un lancio dell'agente, da ramo_avvio
 avvia_lavoro() {
-  gh_r workflow run "$WORKFLOW_CATENA" --ref "${GITHUB_REF_NAME:-$RAMO_SVILUPPO}" -f azione=lavoro -f numero="$1" -f nota="${2:-}"
+  gh_r workflow run "$WORKFLOW_CATENA" --ref "$(ramo_avvio)" -f azione=lavoro -f numero="$1" -f nota="${2:-}"
   log "avviato il lavoro sulla #$1"
 }
 # analisi_attive <n>: quante altre esecuzioni «Catena: analisi #n» sono in corso o in coda
@@ -191,9 +195,9 @@ analisi_attive() {
   done
   echo "$n"
 }
-# avvia_analisi <n>: un lancio dell'analisi, dallo stesso ramo di questa esecuzione
+# avvia_analisi <n>: un lancio dell'analisi, da ramo_avvio
 avvia_analisi() {
-  gh_r workflow run "$WORKFLOW_CATENA" --ref "${GITHUB_REF_NAME:-$RAMO_SVILUPPO}" -f azione=analisi -f numero="$1"
+  gh_r workflow run "$WORKFLOW_CATENA" --ref "$(ramo_avvio)" -f azione=analisi -f numero="$1"
   log "avviata l'analisi della #$1"
 }
 # pr_del_ramo <ramo>: la pull request aperta con quella testa, JSON {numero, sha, base, etichette[], titolo} o vuoto

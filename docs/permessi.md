@@ -72,11 +72,11 @@ L'installazione della App sul repository la fa il proprietario dall'interfaccia 
 | `unione-automatica` | pull request | chi apre una pull request diretta verso `develop` (`docs/corsie.md`) |
 | `in-develop` | issue | la catena: entrata in `develop`, la chiude il rilascio |
 
-Le prime sei la catena le crea da sola al primo lancio (`etichette_crea` in
+Le prime sette la catena le crea da sola al primo lancio (`etichette_crea` in
 `.catena/motore/comune.sh`). Le altre si creano all'installazione:
 
 ```bash
-for e in vai analisi in-corso domanda fermo catena task bug hotfix unione-automatica in-develop; do
+for e in vai analisi epic in-corso domanda fermo catena task bug hotfix unione-automatica in-develop; do
   gh label create "$e" -R <owner>/<repo> 2> /dev/null || true
 done
 ```

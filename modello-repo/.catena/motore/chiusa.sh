@@ -2,10 +2,11 @@
 # Dopo la chiusura di una pull request (niente Claude). La chiama unione.sh appena ha unito una
 # pull request della catena, e il workflow quando una pull request la chiude qualcun altro.
 #
-# Della catena (ramo `catena/<n>` o `milestone/<n>`, etichetta `catena`):
+# Della catena (ramo `catena/<n>`, `epic/<n>` o `milestone/<n>`, etichetta `catena`):
 #   unita   → ordine sull'issue: sotto-issue chiuse, etichette tolte, chiusa (o `in-develop` se
 #             è entrata in develop e si chiude in produzione), totale dei consumi; poi la
-#             milestone va avanti. Per il ramo di una milestone: la milestone si chiude.
+#             sua epic o la milestone va avanti. Per il ramo di un'epic o di una milestone: si
+#             chiude l'epic, o la milestone.
 #   chiusa senza unione (l'ha fatto il proprietario) → `fermo`: la catena non riapre da sola un
 #             lavoro che è stato scartato.
 # Le altre, unite in develop: le issue citate nella descrizione o nei commit (Closes, Fixes,
@@ -44,6 +45,11 @@ fi
 
 if [ "$unita" != true ]; then
   etichetta_togli "$pr" "$E_VAI" "$E_CORSO"
+  if [ -n "$e_ramo" ]; then
+    etichetta_metti "$e_ramo" "$E_FERMO"
+    commenta_testo "$e_ramo" "@$PROPRIETARIO la pull request #$pr è stata chiusa senza unirla: mi fermo qui. Il ramo \`$ramo\` resta. Se manca qualcosa aggiungi una casella o correggi il testo dell'epic, poi scrivi un commento qui per ripartire." fermo
+    exit 0
+  fi
   [ -n "$issue" ] || exit 0
   etichetta_metti "$issue" "$E_FERMO"
   commenta_testo "$issue" "@$PROPRIETARIO la pull request #$pr è stata chiusa senza unirla: mi fermo qui. Il ramo \`$ramo\` resta. Per ripartire scrivi un commento con cosa non andava." fermo
