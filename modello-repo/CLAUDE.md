@@ -5,7 +5,7 @@
 ## Comandi
 
 <I comandi come si lanciano nel container dei controlli (`container` di `.catena/config.yml`),
-dalla radice del repository: la catena li esegue lì con `esegui.sh`. Anche quelli mirati, per
+dalla radice del repository: la catena li esegue lì. Anche quelli mirati, per
 un solo file o una sola app. La suite completa è `.catena/controlli.sh`.>
 
 ```bash
@@ -36,7 +36,9 @@ In locale: gli stessi dentro il container (`docker compose exec app …`).
 
 ## Due corsie per le modifiche
 
-Il lavoro passa dalle issue e dalla catena di agenti (`auto` la mette solo il proprietario),
+Il lavoro passa dalle issue e dalla catena di agenti (`.catena/LEGGIMI.md`: parte con
+l'etichetta `vai`, che mette solo il proprietario; con `analisi` la catena riscrive prima in
+forma di task un'issue scritta alla buona),
 **oppure** si fa direttamente in sessione quando valgono tutte queste condizioni: la richiesta
 è chiusa (nessuna decisione aperta), si consegna in una sola PR, la CI basta a verificarla,
 non tocca dati esistenti, autenticazione, segreti, `.github/`, `CLAUDE.md`, `.claude/`.
@@ -46,4 +48,6 @@ Nel dubbio, issue. In corsia diretta: ramo `diretta/<slug>` da `develop`, commit
 motivo. Se c'è una issue, citala con `Refs #n`, mai `Closes`: la chiude il rilascio in
 produzione. Per un hotfix: da `master`, etichetta `hotfix`, senza `unione-automatica`.
 
-Per ragionare su idee e scrivere issue: l'agente `product-owner` (`.claude/agents/`).
+Per ragionare su idee e scrivere issue: l'agente `product-owner` (`.claude/agents/`). Gli
+agenti della catena stanno nella stessa cartella (`catena-analisi`, `catena-sviluppo`,
+`catena-revisione`) e si usano anche in sessione, per nome o con la skill `/catena`.

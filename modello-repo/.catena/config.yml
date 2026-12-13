@@ -1,5 +1,5 @@
-# Configurazione della catena di agenti per questo progetto (docs/configurazione.md della
-# catena). File piatto: una chiave per riga. Lo cambia solo il proprietario.
+# Configurazione della catena di agenti per questo progetto (docs/configurazione.md di
+# catena-agenti). File piatto: una chiave per riga. Lo cambia solo il proprietario.
 # I comandi dei controlli stanno in .catena/controlli.sh, che gira nel `container`.
 
 ramo_sviluppo: develop
@@ -10,21 +10,31 @@ chiudi_issue: unione                 # unione | produzione (aperta con in-develo
 
 container: node:22-alpine            # obbligatorio: i controlli girano qui, con il repository in /lavoro
 container_rete: host
+container_opzioni:                   # altre opzioni di `docker run` (es. -e npm_config_cache=/lavoro/.cache/npm)
 servizi:                             # file compose avviato prima dei controlli e spento dopo (es. docker-compose.ci.yaml)
-cache:                               # cartelle delle dipendenze da tenere in cache (es. node_modules)
+cache:                               # cartelle delle dipendenze da tenere in cache (es. .cache/npm)
 cache_chiave:                        # file che ne cambiano la chiave (es. package-lock.json)
 
 migrazioni:                          # cartella delle migrazioni SQL, vuoto se non ce ne sono
 
 file_test: \.(test|spec)\.[^/]+$
 file_e2e: (^|/)(e2e|e2e-screenshots)/|playwright\.config|\.e2e\.
-file_protetti:
 docs: ^docs/|^README\.md$
-framework_test: Vitest
-
-guardiano_minuti: 90
-retrospettiva: si                    # si | no: consigli dopo i giri con problemi (docs/configurazione.md)
 
 # Staging (serve .catena/deploy.sh): si | no; la variabile del repository CATENA_STAGING, se c'è, vale al suo posto
 # staging: no
 # staging_url: https://staging.esempio.it   # indirizzi separati da spazio, nella PR di release
+
+# ---------------------------------------------------------------- gli agenti (.catena/LEGGIMI.md)
+# Un agente solo per issue. Valgono i valori del ramo predefinito; un ramo di lavoro può avere i suoi.
+# Il modello di ogni agente sta nel suo file (.claude/agents/catena-<nome>.md, riga `model`):
+# sviluppo sonnet, revisione e analisi opus. Qui si può forzarne un altro: modello_sviluppo,
+# modello_revisione, modello_analisi
+revisione: si                        # si | no: uno sguardo fresco che corregge, prima della pull request
+turni: 60                            # turni di una chiamata di Claude; finiti, continua la stessa sessione o fa una tappa
+contesto_massimo: 120000             # contesto stimato a fine chiamata (token) oltre cui la sessione si chiude e ne parte una nuova dagli appunti (tappa). 0: mai
+giri_controlli: 6                    # correzioni dopo controlli rossi nella stessa sessione, poi sessione nuova
+lanci_massimi: 8                     # lanci dell'agente su un'issue senza un via del proprietario, poi `fermo`
+analisi_lanci_massimi: 3             # lo stesso tetto per l'analisi
+attesa_limite_minuti: 0              # 0: al limite di Claude il lavoro va sul ramo e il job si chiude, riprende la guardia dopo il reset. Più di 0: fino a quei minuti si aspetta dentro il job (tiene la sessione, ma occupa il runner)
+workflow_modificabili: no            # si solo se l'App ha il permesso Workflows: altrimenti le modifiche a .github/workflows finiscono nella pull request, da applicare a mano

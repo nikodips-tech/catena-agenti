@@ -8,8 +8,8 @@ gh variable set CATENA_RUNNER --body '["self-hosted","catena"]'   # runner propr
 gh variable delete CATENA_RUNNER                                  # di nuovo GitHub
 ```
 
-I tre file del progetto non cambiano. I job propri del progetto (e2e, mobile…) scelgono il
-runner da soli.
+I workflow del progetto non cambiano: leggono la variabile da soli. I job propri del progetto
+(e2e, mobile…) scelgono il runner da soli.
 
 ## Il runner di deploy
 
@@ -25,15 +25,18 @@ gh variable set CATENA_RUNNER_DEPLOY --body '["self-hosted","deploy"]'
 ## Cosa deve avere un runner proprio
 
 - **Un ambiente nuovo per ogni job** (runner `--ephemeral` o JIT, in un container o in una
-  VM buttati alla fine). Sullo stesso runner girano il codice delle PR e degli agenti e,
-  dopo, job con token in scrittura: un runner che resta tra un job e l'altro può lasciare
-  qualcosa al job dopo. Vale anche per quello di deploy, che ha le chiavi: lì gira solo codice
-  già rivisto (develop o master).
+  VM buttati alla fine). Sullo stesso runner girano il codice delle PR e l'agente e, dopo, job
+  con token in scrittura: un runner che resta tra un job e l'altro può lasciare qualcosa al
+  job dopo. Vale anche per quello di deploy, che ha le chiavi: lì gira solo codice già rivisto
+  (develop o master).
 - **Docker** dentro l'ambiente del job, senza accesso al Docker della macchina: i controlli
-  girano in `docker run` (`scripts/controlli.sh`), `build.sh` costruisce le immagini,
-  `servizi` usa `docker compose`, la pubblicazione usa `buildx`.
-- **Runner Actions 2.334 o più recente**: i workflow scaricano la catena dal proprio commit
-  (`job.workflow_sha`); con un runner più vecchio il checkout della catena fallisce.
+  girano in `docker run` (`.catena/motore/controlli.sh`, `.catena/rilascio/scripts/controlli.sh`),
+  `build.sh` costruisce le immagini, `servizi` usa `docker compose`, la pubblicazione usa
+  `buildx`.
 - `git`, `gh`, `jq`, `curl`, `node` e `npm` (con un prefisso globale scrivibile: il passo
   Claude Code fa `npm install -g`), GNU `grep` (con `-P`), `coreutils`.
-- Uscita verso GitHub, ghcr.io, il registry delle dipendenze e l'API di Anthropic.
+- Uscita verso GitHub, ghcr.io, il registry delle dipendenze e l'API di Anthropic. L'agente
+  usa la rete anche per leggere documentazione.
+- Il job `lavoro` può durare molte ore (`timeout-minutes: 1380`): un runner proprio non deve
+  avere un limite più corto. Al limite di utilizzo di Claude il job si chiude e non resta in
+  attesa, salvo `attesa_limite_minuti` maggiore di 0.

@@ -1,0 +1,7 @@
+# Sostituisci @PROPRIETARIO con il tuo utente GitHub.
+# Questi file entrano in develop e master solo con l'approvazione del proprietario
+# (ruleset di master: review del code owner). Un agente può proporli, non farli entrare.
+/.github/                    @PROPRIETARIO
+/.catena/                    @PROPRIETARIO
+/CLAUDE.md                   @PROPRIETARIO
+/.claude/                    @PROPRIETARIO

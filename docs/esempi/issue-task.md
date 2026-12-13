@@ -1,5 +1,8 @@
 # Esempio di issue `task` scritta con il product owner
 
+È anche la forma in cui l'analisi della catena riscrive un'issue scritta alla buona (etichetta
+`analisi`). Quando il testo va bene, il proprietario mette `vai`.
+
 Titolo: **Ricordare l'ultimo gruppo aperto**
 
 ## Contesto
@@ -22,7 +25,7 @@ Ricordare la pagina dentro il gruppo (serata, classifica…). Sincronizzare la s
 schede aperte.
 
 ## Corsia proposta
-completa: tocca modello dati, API e client, e va decomposto (migrazione, endpoint, client).
+completa (issue con `vai`): tocca modello dati, API e client.
 
 ---
 
@@ -42,4 +45,5 @@ Il pulsante "Vota" usa la stessa classe dei pulsanti primari.
 Rivedere i colori del tema.
 
 ## Corsia proposta
-diretta: chiusa, indivisibile, la CI (lint, tipi, test esistenti) basta, nessuna area delicata.
+diretta (in sessione): chiusa, indivisibile, la CI (lint, tipi, test esistenti) basta, nessuna
+area delicata.
