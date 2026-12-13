@@ -62,6 +62,7 @@ L'installazione della App sul repository la fa il proprietario dall'interfaccia 
 | Etichetta | Dove | Chi la mette |
 |---|---|---|
 | `vai` | issue | il proprietario: è il via. In una milestone già avviata la catena la mette al task dopo |
+| `epic` | issue | il proprietario (o il modello di issue «Epic»): i task sono le caselle del testo, il `vai` va su di lei |
 | `analisi` | issue | il proprietario (o il modello di issue «Da analizzare»): la catena riscrive l'issue in forma di task |
 | `in-corso` | issue | la catena: ci sta lavorando, una alla volta |
 | `domanda` | issue | la catena: aspetta una risposta del proprietario |

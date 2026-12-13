@@ -69,11 +69,13 @@ prepara() {
     nuovo=" nuovo"
   fi
 
-  # Il codice da guardare: develop, o il ramo della milestone se l'issue ne ha una già avviata
+  # Il codice da guardare: develop, o il ramo dell'epic o della milestone dell'issue, se c'è già
   base=$RAMO_SVILUPPO
   m=$(jq -r '.milestone // empty' <<< "$dati")
-  if [ -n "$m" ] && git -C "$REPO_DIR" show-ref -q --verify "refs/remotes/origin/$(ramo_milestone "$m")"; then
-    if git -C "$REPO_DIR" checkout -q --detach "origin/$(ramo_milestone "$m")"; then base=$(ramo_milestone "$m"); fi
+  e=$(epic_di "$(jq -r .corpo <<< "$dati")")
+  rb=$(base_di "$dati" || true)
+  if [ -n "$rb" ] && [ "$rb" != "$base" ] && git -C "$REPO_DIR" show-ref -q --verify "refs/remotes/origin/$rb"; then
+    if git -C "$REPO_DIR" checkout -q --detach "origin/$rb"; then base=$rb; fi
   fi
 
   rm -rf "$CONTESTO" "$ESITO"; mkdir -p "$CONTESTO" "$ESITO"
@@ -82,6 +84,7 @@ prepara() {
   { printf '# %s (#%s)\n\nEtichette: %s\n\n' "$(jq -r .titolo <<< "$dati")" "$NUMERO" "$(jq -r '.etichette | join(", ")' <<< "$dati")"
     printf '%s\n' "$corpo"; } > "$CONTESTO/issue.md"
   [ -z "$m" ] || milestone_md "$m" > "$CONTESTO/milestone.md" || true
+  [ -z "$e" ] || epic_md "$e" > "$CONTESTO/epic.md" || true
   discussione_md "$NUMERO" > "$CONTESTO/discussione.md" || true
   [ -s "$CONTESTO/discussione.md" ] || rm -f "$CONTESTO/discussione.md"
   # Le altre issue aperte: per citarle (fuori ambito) e per accorgersi di un doppione

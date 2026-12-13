@@ -1,5 +1,9 @@
 # Milestone: più task, un solo ingresso in develop
 
+Per un lavoro nuovo in più task conviene un'**epic** (`modello-repo/.catena/LEGGIMI.md`, «Le
+epic»): basta l'elenco dei task, il dettaglio di ognuno si scrive quando tocca a lui. Le
+milestone restano per chi ha già tutte le issue scritte.
+
 Una funzionalità grande, o l'avvio di un progetto, si divide in più task. I task di una
 milestone di GitHub non entrano in develop uno per uno: si uniscono nel ramo
 `milestone/<numero>` ed entrano in develop insieme, a milestone finita. Staging e pull request
@@ -34,7 +38,7 @@ Finché la milestone ha un task aperto, la pull request verso develop non si apr
 ## Cosa serve nel progetto
 
 Già nel modello:
-- `verifica.yml`: `branches: [develop, master, "milestone/**"]`, altrimenti le pull request dei
+- `verifica.yml`: `branches: [develop, master, "milestone/**", "epic/**"]`, altrimenti le pull request dei
   task verso il ramo della milestone non hanno la verifica e non si uniscono.
 
 Nessuna regola nuova nei ruleset: il ramo della milestone lo scrivono solo la catena e l'App.

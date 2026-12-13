@@ -13,6 +13,7 @@
 #   catena    sulle pull request aperte dalla catena
 #   analisi   il proprietario chiede di dettagliare un'issue scritta alla buona (analisi.sh):
 #             finché c'è, lo sviluppo non parte
+#   epic      un'issue che elenca i suoi task come caselle: il `vai` va su di lei (epic.sh)
 
 MOTORE=${MOTORE:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 REPO_DIR=${REPO_DIR:-$PWD}
@@ -92,6 +93,7 @@ etichette_crea() {
   gh label create "$E_FERMO" --color B60205 --description "Catena: tetto raggiunto, serve il proprietario" --force > /dev/null 2>&1 || true
   gh label create "$E_PR" --color 5319E7 --description "Pull request aperta dalla catena" --force > /dev/null 2>&1 || true
   gh label create "$E_ANALISI" --color 1D76DB --description "Catena: da dettagliare in forma di task prima del via" --force > /dev/null 2>&1 || true
+  gh label create "$E_EPIC" --color 3E4B9E --description "Catena: epic, i task sono le caselle del testo" --force > /dev/null 2>&1 || true
 }
 
 # commenta <n> <file>: il commento è il contenuto del file
@@ -252,6 +254,8 @@ milestone_avanti() {
   log "milestone $m: aperta la #$nuova verso $RAMO_SVILUPPO"
   echo "pr $nuova"
 }
+
+source "$MOTORE/epic.sh"
 
 # ---------------------------------------------------------------- consumo
 # I commenti della catena a fine lancio chiudono con «N chiamate, N turni, N.NN USD stimati,

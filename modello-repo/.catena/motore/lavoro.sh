@@ -29,7 +29,7 @@ in_coda() {
 }
 
 prepara() {
-  local dati tipo titolo etichette m ramo base pr n altra dopo lanci nuovo="" attivi
+  local dati tipo titolo etichette m ramo base pr n altra dopo lanci nuovo="" attivi fatto=""
   etichette_crea
   dati=$(dati_numero "$NUMERO") || { errore "la #$NUMERO non si legge"; exit 1; }
   [ "$(jq -r .stato <<< "$dati")" = open ] || non_parto "la #$NUMERO è chiusa"
@@ -38,6 +38,14 @@ prepara() {
   if [ "$tipo" = issue ] && ha_etichetta "$dati" "$E_SOTTOTASK"; then non_parto "la #$NUMERO è un sotto-task"; fi
   # In analisi: il via resta sull'issue e lo sviluppo parte quando il dettaglio è pronto
   if [ "$tipo" = issue ] && ha_etichetta "$dati" "$E_ANALISI"; then non_parto "la #$NUMERO è in analisi"; fi
+  # Un'epic non si sviluppa: il via la manda avanti (crea il prossimo task, o gli dà il via)
+  if [ "$tipo" = issue ] && ha_etichetta "$dati" "$E_EPIC"; then
+    [ "$EVENTO" = dispatch ] || etichetta_togli "$NUMERO" "$E_DOMANDA" "$E_FERMO"
+    etichetta_togli "$NUMERO" "$E_CORSO"
+    fatto=$(epic_avanti "$NUMERO") || errore "epic #$NUMERO: non sono riuscita a mandarla avanti, ci riprova la guardia"
+    case "${fatto:-}" in "task "*) avvia_lavoro "${fatto#task }" || true ;; esac
+    non_parto "la #$NUMERO è un'epic${fatto:+: $fatto}"
+  fi
   if ha_etichetta "$dati" "$E_HOTFIX"; then
     etichetta_togli "$NUMERO" "$E_VAI" "$E_CORSO"
     commenta_testo "$NUMERO" "Catena: gli hotfix verso \`$RAMO_PRODUZIONE\` non passano ancora dalla catena nuova." nota
@@ -88,8 +96,7 @@ Per ripartire scrivi un commento qui (anche solo «riprova», meglio con un'indi
     ramo=${pr%% *}; base=${pr##* }
   else
     ramo=$(ramo_di "$NUMERO")
-    m=$(jq -r '.milestone // empty' <<< "$dati")
-    if [ -n "$m" ]; then base=$(ramo_milestone "$m"); else base=$RAMO_SVILUPPO; fi
+    base=$(base_di "$dati") || { errore "la base della #$NUMERO non si legge"; exit 1; }
     if ! ramo_esiste "$base"; then
       gh_r api -X POST "repos/$GH_REPO/git/refs" -f "ref=refs/heads/$base" \
         -f "sha=$(gh_r api "repos/$GH_REPO/branches/$RAMO_SVILUPPO" --jq .commit.sha)" --silent
@@ -139,12 +146,16 @@ Per ripartire scrivi un commento qui (anche solo «riprova», meglio con un'indi
 
 # contesto <dati> <tipo> <ramo> <base> <file in conflitto>: i file che l'agente legge
 contesto() {
-  local dati=$1 tipo=$2 ramo=$3 base=$4 conflitti=$5 m pr sha run
+  local dati=$1 tipo=$2 ramo=$3 base=$4 conflitti=$5 m pr sha run e
   rm -rf "$CONTESTO" "$ESITO"; mkdir -p "$CONTESTO" "$ESITO"
   {
     printf '# %s (#%s)\n\n' "$(jq -r .titolo <<< "$dati")" "$NUMERO"
     if [ "$tipo" = pr ]; then
-      printf 'Questa è una pull request della catena (`%s` → `%s`), non un'\''issue: il lavoro è farla diventare verde e unibile, senza cambiare altro.\n\n' "$ramo" "$base"
+      if [ -n "$(epic_da_ramo "$ramo")" ]; then
+        printf 'Questa è la pull request di un'\''epic (`%s` → `%s`): tutti i suoi task sono già uniti nel ramo. Il lavoro è il controllo finale: confronta il risultato con l'\''epic (`epic.md`), correggi ciò che manca o non torna tra un task e l'\''altro, e falla diventare verde e unibile. Non aggiungere ciò che l'\''epic non chiede.\n\n' "$ramo" "$base"
+      else
+        printf 'Questa è una pull request della catena (`%s` → `%s`), non un'\''issue: il lavoro è farla diventare verde e unibile, senza cambiare altro.\n\n' "$ramo" "$base"
+      fi
     fi
     printf 'Etichette: %s\n\n' "$(jq -r '.etichette | join(", ")' <<< "$dati")"
     jq -r .corpo <<< "$dati"
@@ -152,6 +163,8 @@ contesto() {
 
   m=$(jq -r '.milestone // empty' <<< "$dati")
   [ -z "$m" ] || milestone_md "$m" > "$CONTESTO/milestone.md" || true
+  e=$(epic_di "$(jq -r .corpo <<< "$dati")"); [ -n "$e" ] || e=$(epic_da_ramo "$ramo")
+  [ -z "$e" ] || epic_md "$e" > "$CONTESTO/epic.md" || true
   discussione_md "$NUMERO" > "$CONTESTO/discussione.md" || true
   stato_leggi "$NUMERO" > "$CONTESTO/stato.md" || true
   [ -s "$CONTESTO/stato.md" ] && grep -q '[^[:space:]]' "$CONTESTO/stato.md" || rm -f "$CONTESTO/stato.md"

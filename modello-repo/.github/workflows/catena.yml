@@ -320,8 +320,10 @@ jobs:
       github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
       ((github.event.pull_request.merged && github.event.pull_request.base.ref == github.event.repository.default_branch &&
         !startsWith(github.event.pull_request.head.ref, 'catena/') && !startsWith(github.event.pull_request.head.ref, 'milestone/') &&
+        !startsWith(github.event.pull_request.head.ref, 'epic/') &&
         !startsWith(github.event.pull_request.head.ref, 'riporto/')) ||
-       ((startsWith(github.event.pull_request.head.ref, 'catena/') || startsWith(github.event.pull_request.head.ref, 'milestone/')) &&
+       ((startsWith(github.event.pull_request.head.ref, 'catena/') || startsWith(github.event.pull_request.head.ref, 'milestone/') ||
+         startsWith(github.event.pull_request.head.ref, 'epic/')) &&
         (!github.event.pull_request.merged || github.event.pull_request.merged_by.type != 'Bot')))
     runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
     timeout-minutes: 10

@@ -21,6 +21,7 @@ per uno.
 | Cosa può fare l'agente | scrive file; git, rete e token agli script | checkout intero, git in locale, rete, container dei controlli; niente segreti |
 | Quando si ferma | tetti bassi su tentativi, domande, riparazioni | domanda di dominio, limite di Claude, `lanci_massimi` |
 | Per partire | etichetta `auto` | etichetta `vai` (e `analisi` per le issue scritte alla buona) |
+| Più task insieme | milestone, tutte le issue scritte prima | epic: l'elenco dei task come caselle, ogni task dettagliato quando tocca a lui (le milestone restano) |
 | Stato | etichette `turn-*`, sotto-task | `in-corso`, `domanda`, `fermo`; un task = una sessione = una pull request |
 | Agenti in locale | copie sottili in `.claude/agents/` | gli stessi file che usa il runner |
 | Chi sorveglia | guardiano, preflight | guardia (`guardia.sh`) |
@@ -28,7 +29,7 @@ per uno.
 | Aggiornare un progetto | spostare il tag `v3` | ricopiare i file del modello |
 | Verifica e rilascio | workflow riutilizzabili | gli stessi, copiati (`_verifica.yml`, `_rilascio.yml`, `.catena/rilascio/`) |
 
-Non cambia: i rami (`develop`, `master`, `release/*`, `hotfix/*`, `milestone/<n>`), la verifica
+Non cambia: i rami (`develop`, `master`, `release/*`, `hotfix/*`, `milestone/<n>`; in più `epic/<n>`), la verifica
 come unico check, il rilascio con l'approvazione del proprietario, la corsia diretta con
 `unione-automatica`, il contratto di `.catena/controlli.sh`, `build.sh` e `deploy.sh`.
 

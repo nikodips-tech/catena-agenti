@@ -32,14 +32,23 @@ attivi=$(lavori_attivi)
 # l'analisi
 aperte_con() {
   gh_r api --paginate "repos/$GH_REPO/issues?state=open&labels=$1&per_page=100" \
-    --jq '.[] | {numero: .number, pr: (.pull_request != null), etichette: [.labels[].name]}' | jq -s --arg d "$E_DOMANDA" --arg f "$E_FERMO" --arg s "$E_SOTTOTASK" --arg a "$E_ANALISI" \
-    '[.[] | select((.etichette | index($d) | not) and (.etichette | index($f) | not) and (.etichette | index($s) | not) and (.etichette | index($a) | not))] | sort_by(.numero)'
+    --jq '.[] | {numero: .number, pr: (.pull_request != null), etichette: [.labels[].name]}' | jq -s --arg d "$E_DOMANDA" --arg f "$E_FERMO" --arg s "$E_SOTTOTASK" --arg a "$E_ANALISI" --arg e "$E_EPIC" \
+    '[.[] | select((.etichette | index($d) | not) and (.etichette | index($f) | not) and (.etichette | index($s) | not) and (.etichette | index($a) | not) and (.etichette | index($e) | not))] | sort_by(.numero)'
 }
 
 corrente=$(aperte_con "$E_CORSO" | jq -c 'first // empty')
 if [ -z "$corrente" ]; then
   prossima=$(aperte_con "$E_VAI" | jq -r 'first | .numero // empty')
   if [ -n "$prossima" ]; then avvia_lavoro "$prossima"; exit 0; fi
+  # Le epic con il via: spunta i task finiti, crea o avvia il prossimo, o apre la pull request finale
+  for ep in $(gh_r api --paginate "repos/$GH_REPO/issues?state=open&labels=$E_EPIC,$E_VAI&per_page=100" \
+      --jq '.[] | select(.pull_request == null) | .number' || true); do
+    fatto=$(epic_avanti "$ep") || continue
+    case "$fatto" in
+      "task "*) avvia_lavoro "${fatto#task }"; exit 0 ;;
+      "pr "*) GUARDIA_GIRO=1 exec bash "$0" ;;
+    esac
+  done
   # Niente in corso e niente in coda: una milestone già avviata (ha il suo ramo) può essere
   # rimasta a metà, se il passaggio al task dopo o alla pull request verso develop è saltato
   for m in $(gh_r api --paginate "repos/$GH_REPO/milestones?state=open&per_page=100" --jq '.[] | select(.closed_issues > 0) | .number' || true); do

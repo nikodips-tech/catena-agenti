@@ -30,7 +30,10 @@ progetto come il resto del codice; una correzione che vale per tutti si riporta 
    verdi; poi una seconda sessione rilegge il lavoro contro l'issue e corregge ciò che trova.
 3. La pull request si unisce da sola a verifica verde. Con la verifica rossa o un conflitto
    riparte l'agente.
-4. In `master` non entra niente senza la tua approvazione sulla pull request di release.
+4. Un lavoro in più task è un'**epic**: un'issue con l'elenco dei task come caselle. Metti
+   `vai` sull'epic e la catena crea e dettaglia un task alla volta, quando tocca a lui; alla
+   fine confronta il risultato con l'epic intera prima di portarlo in `develop`.
+5. In `master` non entra niente senza la tua approvazione sulla pull request di release.
 
 Si ferma solo in tre casi: una domanda di dominio o di prodotto (`domanda`), il limite di
 utilizzo di Claude (riprende da sola dopo il reset), troppi lanci senza una pull request verde
@@ -57,8 +60,8 @@ rilanciano le prove.
 
 ## Regole fisse
 
-- `vai` la mette solo il proprietario. Nessun agente, nessuno script (a parte il task dopo di
-  una milestone già avviata).
+- `vai` la mette solo il proprietario. Nessun agente, nessuno script (a parte i task di
+  un'epic o di una milestone a cui il proprietario ha già dato il via).
 - Mai in `master` da soli: la pull request verso `master` si unisce solo dopo l'approvazione
   del proprietario, a verifica verde.
 - L'agente non vede segreti: nel suo ambiente c'è solo il token di Claude. Push, pull request

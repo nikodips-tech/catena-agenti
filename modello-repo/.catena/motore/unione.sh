@@ -146,6 +146,8 @@ fi
 
 if [ -n "$(milestone_da_ramo "$ramo")" ]; then
   metodo=--merge; soggetto="$titolo (#$pr)"; corpo="Milestone $(milestone_da_ramo "$ramo")"
+elif [ -n "$(epic_da_ramo "$ramo")" ]; then
+  metodo=--merge; soggetto="$titolo (#$pr)"; corpo="Epic #$(epic_da_ramo "$ramo")"
 else
   metodo=--squash
   soggetto=$(titolo_commit "$(gh_r api "repos/$GH_REPO/issues/$issue" --jq .title)" "$(cfg prefisso_task feat)" "$issue")

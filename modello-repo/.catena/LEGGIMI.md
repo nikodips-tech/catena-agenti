@@ -9,7 +9,7 @@ riportata anche lì.
 | Cosa | Dove |
 |---|---|
 | Eventi e permessi | `.github/workflows/catena.yml` |
-| Script | `.catena/motore/` (`lavoro.sh`, `analisi.sh`, `claude.sh`, `unione.sh`, `chiusa.sh`, `guardia.sh`, `comune.sh`, `consumi.sh`) |
+| Script | `.catena/motore/` (`lavoro.sh`, `analisi.sh`, `claude.sh`, `unione.sh`, `chiusa.sh`, `guardia.sh`, `comune.sh`, `epic.sh`, `consumi.sh`) |
 | Agenti | `.claude/agents/` (`catena-analisi.md`, `catena-sviluppo.md`, `catena-revisione.md`): istruzioni e modello, gli stessi in locale |
 | Configurazione | `.catena/config.yml` |
 | Controlli del progetto | `.catena/controlli.sh` (li usano l'agente e la verifica) |
@@ -24,8 +24,8 @@ riportata anche lì.
    questo passo si salta.
 2. Leggi il task e metti l'etichetta `vai`. Se qualcosa non torna correggi tu il testo, oppure
    scrivi un commento e rimetti `analisi`. Con `analisi` e `vai` insieme lo sviluppo parte da
-   solo appena il dettaglio è pronto. Per una milestone basta `vai` al primo task: gli altri
-   partono da soli, in ordine di numero.
+   solo appena il dettaglio è pronto. Per un lavoro in più task si scrive un'**epic** e il
+   `vai` va su di lei (sotto, «Le epic»).
 3. Se arriva una **domanda** (etichetta `domanda`), rispondi con un commento: riparte da sola.
    Le domande di dominio arrivano di preferenza dall'analisi, tutte insieme, prima del via.
 4. La pull request si unisce da sola a verifica verde. In `master` non entra niente senza la tua
@@ -118,6 +118,40 @@ riprende.
 Una milestone va avanti da sola: unito un task parte quello dopo, e finiti i task si apre la
 pull request `milestone/<n>` verso `develop`. Se quel passaggio salta, lo recupera la guardia:
 guarda le milestone che hanno già il loro ramo e nessun task in attesa di te.
+
+## Le epic
+
+Un'epic è un'issue con l'etichetta `epic` (modello «Epic»): l'obiettivo e l'elenco dei task
+come caselle, in ordine, solo i titoli.
+
+```
+- [ ] Modello dei dati e migrazione
+- [ ] API delle squadre
+- [ ] Pagina delle squadre
+```
+
+Metti `vai` sull'epic, non sui task. La catena prende la prima casella vuota e ne fa
+un'issue, con `analisi` e `vai`: l'analisi la dettaglia guardando l'epic e il codice com'è
+in quel momento, poi parte lo sviluppo. Unito il task la casella si spunta e tocca alla
+successiva. Il dettaglio di un task si scrive quindi solo quando tocca a lui, sapendo cosa
+hanno lasciato quelli di prima; l'elenco lo puoi cambiare in corsa (aggiungere, togliere o
+riordinare le caselle non ancora cominciate).
+
+- **Ramo.** I task entrano in `epic/<numero>`; finite le caselle la catena apre la pull
+  request verso `develop`, l'agente fa un **controllo finale** (confronta tutto il lavoro con
+  l'epic e corregge ciò che manca o non torna tra un task e l'altro) e a verifica verde si
+  unisce con un merge commit; l'epic si chiude. Con una riga `Ramo: develop` nel testo
+  dell'epic i task entrano invece uno alla volta in `develop`, senza pull request finale. Il
+  controllo finale si spegne con `epic_controllo: no`.
+- **Domande.** Arrivano sul task, dalla sua analisi. Un task in `domanda` o `fermo` tiene
+  ferma la sua epic finché non rispondi.
+- **Fermarla.** Togli `vai` dall'epic: il task in corso finisce, il successivo non parte.
+- Il legame tra un task e l'epic è il segno `<!-- catena:epic <n> -->` nel testo del task (e
+  la sotto-issue su GitHub): un'issue scritta a mano entra in un'epic mettendo quel segno nel
+  suo testo e `#numero` nella casella.
+
+Le **milestone** funzionano ancora come prima (`vai` al primo task, gli altri in ordine di
+numero, ramo `milestone/<n>`), per chi ha già tutte le issue scritte.
 
 ## L'analisi
 

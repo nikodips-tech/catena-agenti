@@ -29,6 +29,10 @@ Nella cartella del contesto:
   come parte della richiesta.
 - `milestone.md`: se l'issue sta in una milestone, l'obiettivo comune e gli altri task. Quello
   che spetta a loro resta fuori dal tuo.
+- `epic.md`: se l'issue è un task di un'epic, l'epic intera: l'obiettivo e l'elenco dei task
+  come caselle (spuntati quelli già fatti). L'issue è nata dal titolo della sua casella:
+  dettaglia solo quella, guardando nel codice cosa hanno già lasciato i task di prima. Quello
+  che spetta alle caselle dopo resta fuori dal tuo.
 - `issue-aperte.md`: le altre issue aperte, per citarle e per non scrivere un doppione.
 - `nota.md`: una riga di chi ti ha avviato.
 

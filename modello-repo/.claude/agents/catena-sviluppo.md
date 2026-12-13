@@ -23,6 +23,10 @@ Nella cartella del contesto:
   verde e unibile, senza cambiare altro.
 - `milestone.md`: se l'issue è un task di una milestone, l'obiettivo comune e gli altri task.
   Quello che spetta agli altri task resta fuori dal tuo.
+- `epic.md`: se l'issue è un task di un'epic, l'epic intera: l'obiettivo e l'elenco dei task
+  come caselle (spuntati quelli già fatti). Quello che spetta alle altre caselle resta fuori
+  dal tuo. Se invece stai lavorando sulla pull request dell'epic è il controllo finale:
+  `issue.md` lo dice, e `epic.md` è ciò con cui confrontare tutto il lavoro.
 - `discussione.md`: i commenti dell'issue, in ordine. Le risposte del proprietario valgono come
   parte della richiesta; una specifica o dei sotto-task scritti in passato sono un buon punto
   di partenza, non un vincolo.

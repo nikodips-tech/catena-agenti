@@ -17,10 +17,10 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/comune.sh"
 pr=${1:?}; ramo=${2:?}; base=${3:?}; unita=${4:?}
-issue=$(numero_da_ramo "$ramo"); m_ramo=$(milestone_da_ramo "$ramo")
+issue=$(numero_da_ramo "$ramo"); m_ramo=$(milestone_da_ramo "$ramo"); e_ramo=$(epic_da_ramo "$ramo")
 
 # ---------------------------------------------------------------- non è della catena
-if [ -z "$issue$m_ramo" ] || ! ha_etichetta "$(dati_numero "$pr")" "$E_PR"; then
+if [ -z "$issue$m_ramo$e_ramo" ] || ! ha_etichetta "$(dati_numero "$pr")" "$E_PR"; then
   { [ "$unita" = true ] && [ "$base" = "$RAMO_SVILUPPO" ]; } || exit 0
   case "$ramo" in "$RAMO_PRODUZIONE" | riporto/*) exit 0 ;; esac   # issue già in produzione
   numeri=$(gh_r pr view "$pr" --json body,commits \
@@ -51,6 +51,13 @@ if [ "$unita" != true ]; then
 fi
 
 etichetta_togli "$pr" "$E_VAI" "$E_CORSO"
+if [ -n "$e_ramo" ]; then
+  etichetta_togli "$e_ramo" "$E_VAI"
+  commenta_testo "$e_ramo" "Epic unita in \`$base\` con la pull request #$pr." unita
+  gh_r issue close "$e_ramo" --reason completed > /dev/null || true
+  commenta_testo "$pr" "Epic #$e_ramo unita in \`$base\` e chiusa." unita
+  exit 0
+fi
 if [ -n "$m_ramo" ]; then
   gh_r api -X PATCH "repos/$GH_REPO/milestones/$m_ramo" -f state=closed --silent || true
   commenta_testo "$pr" "Milestone unita in \`$base\` e chiusa." unita
@@ -70,6 +77,12 @@ if [ -z "$m" ] && [ "$base" = "$RAMO_SVILUPPO" ] && [ "$(cfg chiudi_issue unione
 else
   commenta_testo "$issue" "Unita in \`$base\` con la pull request #$pr.$tot" unita
   gh_r issue close "$issue" --reason completed > /dev/null || true
+fi
+# Il task di un'epic: l'epic va avanti (casella spuntata, task dopo o pull request finale)
+e=$(epic_di "$(gh_r api "repos/$GH_REPO/issues/$issue" --jq '.body // ""' || true)")
+if [ -n "$e" ]; then
+  epic_avanti "$e" "$issue" > /dev/null || log "epic $e: non sono riuscita a mandarla avanti, ci riprova la guardia"
+  exit 0
 fi
 [ -n "$m" ] || exit 0
 

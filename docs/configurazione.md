@@ -100,6 +100,7 @@ Un agente solo per issue (`.catena/LEGGIMI.md`).
 | `turni` | `60` | turni di una chiamata di Claude; finiti, continua la stessa sessione o fa una tappa |
 | `contesto_massimo` | `120000` | contesto stimato a fine chiamata (token) oltre cui la sessione si chiude e ne parte una nuova dagli appunti (tappa). `0`: mai |
 | `giri_controlli` | `6` | correzioni dopo controlli rossi nella stessa sessione; poi il lavoro va sul ramo e riparte una sessione nuova |
+| `epic_controllo` | `si` | prima di unire in develop il ramo di un'epic, l'agente confronta il risultato con l'epic intera; `no` lo salta |
 | `lanci_massimi` | `8` | lanci dell'agente su un'issue senza un via del proprietario, poi `fermo` |
 | `analisi_lanci_massimi` | `3` | lo stesso tetto per l'analisi |
 | `attesa_limite_minuti` | `0` | `0`: al limite di Claude il lavoro va sul ramo e il job si chiude; riprende la guardia dopo il reset. Più di 0: fino a quei minuti si aspetta dentro il job (tiene la sessione, ma occupa il runner) |
