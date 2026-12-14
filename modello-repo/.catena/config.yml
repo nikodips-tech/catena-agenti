@@ -33,6 +33,7 @@ docs: ^docs/|^README\.md$
 revisione: si                        # si | no: uno sguardo fresco che corregge, prima della pull request
 turni: 60                            # turni di una chiamata di Claude; finiti, continua la stessa sessione o fa una tappa
 contesto_massimo: 120000             # contesto stimato a fine chiamata (token) oltre cui la sessione si chiude e ne parte una nuova dagli appunti (tappa). 0: mai
+controlli_catena: revisione          # revisione | sempre: quando la catena rilancia per conto suo i controlli completi (l'agente li lancia già da sé). revisione: una volta sola, dopo la revisione e solo se ha cambiato qualcosa; sempre: dopo ogni fase
 giri_controlli: 6                    # correzioni dopo controlli rossi nella stessa sessione, poi sessione nuova
 epic_controllo: si                    # si | no: prima di unire in develop il ramo di un'epic, l'agente confronta il risultato con l'epic intera
 lanci_massimi: 8                     # lanci dell'agente su un'issue senza un via del proprietario, poi `fermo`

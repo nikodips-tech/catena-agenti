@@ -55,8 +55,14 @@ GUARDIA (ogni 20 minuti e dopo ogni passo): riprende ciò che è fermo senza mot
 
 L'agente ha il checkout intero, git in locale, la rete e il container dei controlli. Decide da
 solo il piano, scrive codice, test e documentazione, e finisce solo con i controlli completi
-verdi; la catena li rilancia per conto suo e, se sono rossi, lo richiama nella stessa sessione.
-Poi una seconda sessione rilegge il lavoro contro l'issue e corregge ciò che trova.
+verdi. Poi una seconda sessione rilegge il lavoro contro l'issue e corregge ciò che trova.
+
+La suite completa costa minuti, e dopo c'è comunque la verifica della pull request: la catena
+la rilancia per conto suo una volta sola, dopo la revisione e solo se la revisione ha cambiato
+qualcosa (se è rossa richiama l'agente nella stessa sessione). Formattazione e dipendenze si
+sistemano sempre. Quando la revisione non c'è (una pull request da riparare, o
+`revisione: no`) la rilancia dopo lo sviluppo. Con `controlli_catena: sempre` torna a
+rilanciarla dopo ogni fase.
 
 Gli agenti sono agenti di Claude Code del progetto (`.claude/agents/catena-*.md`): il file
 porta le istruzioni e il modello (sviluppo su Sonnet, revisione su Opus). La catena dice solo

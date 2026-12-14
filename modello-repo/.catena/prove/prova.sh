@@ -418,6 +418,7 @@ gira $M/chiusa.sh 5 catena/118 develop true
 uguale "chiusa: unita a mano, fa l'ordine che avrebbe fatto la catena" "$(grep -c 'etichetta issues/118 labels\[\]=in-develop' $G/azioni) $(grep -c 'catena:unita' $G/azioni)" "1 1"
 
 source /prove/analisi.sh
+source /prove/controlli.sh
 source /prove/epic.sh
 
 echo; echo "ok=$ok ko=$ko"; [ "$ko" -eq 0 ]

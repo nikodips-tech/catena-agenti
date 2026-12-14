@@ -207,18 +207,31 @@ contesto() {
 # controlli_completi: quello che farà la verifica, su tutto il progetto. Prima la formattazione e,
 # se manifest o lock sono cambiati, il riallineamento delle dipendenze
 controlli_completi() {
+  ritocchi || return 1
+  bash "$MOTORE/controlli.sh" tutto
+}
+# ritocchi: la parte veloce, che si fa sempre: formattazione e riallineamento delle dipendenze
+ritocchi() {
   bash "$MOTORE/controlli.sh" formatta > /dev/null 2>&1 || true
   if git -C "$REPO_DIR" diff --name-only "$INIZIO" | grep -qE "$(cfg file_dipendenze '(^|/)(package(-lock)?\.json|composer\.(json|lock)|requirements[^/]*\.txt|pyproject\.toml|Cargo\.(toml|lock)|go\.(mod|sum)|Gemfile(\.lock)?)$')"; then
     bash "$MOTORE/controlli.sh" aggiorna || return 1
   fi
-  bash "$MOTORE/controlli.sh" tutto
+}
+# impronta: cambia se cambia qualcosa nel checkout: un commit, un file modificato, o il
+# contenuto di un file nuovo non ancora in git (che `git diff` non mostra)
+impronta() {
+  { git -C "$REPO_DIR" rev-parse HEAD; git -C "$REPO_DIR" status --porcelain; git -C "$REPO_DIR" diff HEAD
+    (cd "$REPO_DIR" && git ls-files --others --exclude-standard -z | xargs -0 -r sha1sum); } 2> /dev/null | sha1sum | cut -c1-40
 }
 
-# fase <nome>: una sessione nuova dell'agente catena-<nome> (istruzioni e modello nel suo file),
-# poi i controlli completi; se sono rossi la stessa sessione li corregge, fino a GIRI volte.
+# fase <nome> [si|no|cambi]: una sessione nuova dell'agente catena-<nome> (istruzioni e modello
+# nel suo file), poi i controlli completi; se sono rossi la stessa sessione li corregge, fino a
+# GIRI volte. La suite completa costa minuti e l'agente l'ha già lanciata da sé prima di
+# chiudere: con `no` la catena non la rilancia (tocca alla fase dopo), con `cambi` solo se la
+# sessione ha cambiato qualcosa rispetto a IMPRONTA. Poi c'è comunque la verifica.
 # Esce con 0 (verde), 10 (pausa), 20 (errore), 30 (domanda), 40 (ancora rosso)
 fase() {
-  local nome=$1 giro=0 c
+  local nome=$1 controlli=${2:-si} giro=0 c
   SESSIONE=""; MODELLO=$(agente_modello "$nome")
   PROMPT_BASE="Sei l'agente catena-$nome della catena di sviluppo del repository $GH_REPO. Il checkout è la cartella corrente ($REPO_DIR), sul ramo \`$RAMO\`; la base è \`origin/$BASE\`.
 Le tue istruzioni sono nel file $(agente_file "$nome"): leggilo per primo e seguilo.
@@ -226,6 +239,14 @@ I dati del lavoro sono in $CONTESTO (comincia da issue.md, poi leggi tutti gli a
 Quello che devi lasciare va in $ESITO (consegna.md, stato.md, e domanda.md solo se serve).
 I comandi del progetto girano nel container dei controlli: bash $MOTORE/esegui.sh \"<comando>\". I controlli completi: bash $MOTORE/controlli.sh tutto."
   sessione_claude "$PROMPT_BASE" || return $?
+  if [ "$controlli" = cambi ] && [ "$(impronta)" != "${IMPRONTA:-}" ]; then controlli=si; fi
+  if [ "$controlli" != si ]; then
+    [ ! -s "$ESITO/domanda.md" ] || return 30
+    ritocchi > "$LAVORO/ritocchi.txt" 2>&1 || true
+    if [ "$controlli" = cambi ]; then log "$nome: non ha cambiato niente, i controlli completi non si rilanciano"
+    else log "$nome: i controlli completi li rilancia la fase dopo, se cambia qualcosa"; fi
+    return 0
+  fi
   while :; do
     [ ! -s "$ESITO/domanda.md" ] || return 30
     if controlli_completi > "$LAVORO/controlli.txt" 2>&1; then log "$nome: controlli completi verdi"; return 0; fi
@@ -249,12 +270,18 @@ agente() {
   export BASH_DEFAULT_TIMEOUT_MS=1200000 BASH_MAX_TIMEOUT_MS=3600000
   rm -f "$ESITO/esito" "$ESITO/pausa"
 
-  fase sviluppo || c=$?
   # La revisione: solo alla prima consegna (dopo, sulla pull request, c'è la verifica) e solo
-  # se c'è qualcosa da guardare
-  if [ "$c" -eq 0 ] && [ -z "$PR" ] && [ "$(cfg revisione si)" = si ] \
+  # se c'è qualcosa da guardare. Quando c'è, i controlli completi la catena li rilancia una
+  # volta sola, dopo di lei e solo se ha cambiato qualcosa (controlli_catena: sempre li rimette
+  # dopo ogni fase)
+  local revisione=no dopo_sviluppo=si dopo_revisione=si
+  if [ -z "$PR" ] && [ "$(cfg revisione si)" = si ]; then revisione=si; fi
+  if [ "$revisione" = si ] && [ "$(cfg controlli_catena revisione)" != sempre ]; then dopo_sviluppo=no; dopo_revisione=cambi; fi
+  fase sviluppo "$dopo_sviluppo" || c=$?
+  if [ "$c" -eq 0 ] && [ "$revisione" = si ] \
      && [ -n "$(git -C "$REPO_DIR" status --porcelain; git -C "$REPO_DIR" diff --name-only "origin/$BASE" HEAD)" ]; then
-    fase revisione || c=$?
+    IMPRONTA=$(impronta)
+    fase revisione "$dopo_revisione" || c=$?
   fi
   case "$c" in
     0) esito=fatto ;; 10) esito=pausa ;; 30) esito=domanda ;; 40) esito=rosso ;; *) esito=errore ;;

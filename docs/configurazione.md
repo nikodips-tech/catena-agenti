@@ -99,6 +99,7 @@ Un agente solo per issue (`.catena/LEGGIMI.md`).
 | `revisione` | `si` | `si` o `no`: prima della pull request una seconda sessione rilegge il lavoro contro l'issue e corregge ciò che trova |
 | `turni` | `60` | turni di una chiamata di Claude; finiti, continua la stessa sessione o fa una tappa |
 | `contesto_massimo` | `120000` | contesto stimato a fine chiamata (token) oltre cui la sessione si chiude e ne parte una nuova dagli appunti (tappa). `0`: mai |
+| `controlli_catena` | `revisione` | quando la catena rilancia per conto suo i controlli completi: `revisione` una volta sola, dopo la revisione e solo se ha cambiato qualcosa; `sempre` dopo ogni fase |
 | `giri_controlli` | `6` | correzioni dopo controlli rossi nella stessa sessione; poi il lavoro va sul ramo e riparte una sessione nuova |
 | `epic_controllo` | `si` | prima di unire in develop il ramo di un'epic, l'agente confronta il risultato con l'epic intera; `no` lo salta |
 | `lanci_massimi` | `8` | lanci dell'agente su un'issue senza un via del proprietario, poi `fermo` |
