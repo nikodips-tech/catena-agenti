@@ -1,0 +1,21 @@
+name: Epic
+description: Un obiettivo grande diviso in task. Scrivi l'elenco dei task come caselle; il dettaglio di ognuno lo scrive la catena quando tocca a lui. Poi metti `vai` sull'epic.
+labels: [epic]
+body:
+  - type: textarea
+    id: obiettivo
+    attributes:
+      label: Obiettivo
+      description: Cosa deve esserci alla fine, e per chi. Decisioni già prese, cose che non vuoi, documenti da leggere.
+    validations:
+      required: true
+  - type: textarea
+    id: task
+    attributes:
+      label: Task
+      description: Uno per riga, in ordine, come caselle. Basta il titolo, con una frase se serve. I task entrano nel ramo `epic/<numero>` e alla fine in develop; per farli entrare uno alla volta in develop aggiungi in fondo la riga «Ramo: develop».
+      value: |
+        - [ ] Primo task
+        - [ ] Secondo task
+    validations:
+      required: true

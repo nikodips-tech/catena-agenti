@@ -1,0 +1,389 @@
+# La catena di sviluppo del progetto: un agente solo porta un'issue fino alla pull request, la
+# verifica la controlla, la catena la unisce. Tutto il codice sta in questo repository, in
+# .catena/ (motore/ gli script, config.yml la configurazione) e in .claude/agents/ (gli agenti): niente
+# dipendenze da altri repository. Come funziona e come si usa: .catena/LEGGIMI.md.
+#
+# Eventi:
+#   issues labeled `vai`            → lavoro (solo se la mette il proprietario)
+#   issues labeled `analisi`        → analisi: l'issue scritta alla buona diventa un task
+#   commento del proprietario su `domanda` o `fermo` → lavoro, o analisi se l'issue è in
+#                                     analisi (la risposta fa ripartire)
+#   workflow_run della verifica     → unione della pull request (della catena, o diretta con
+#                                     `unione-automatica`), o riparazione se è rossa
+#   workflow_run del rilascio       → dopo la verifica all'approvazione di una release o di un
+#                                     hotfix: unione in master
+#   pull_request closed             → ordine dopo una chiusura fatta da altri; `in-develop` alle
+#                                     issue citate da una pull request unita in develop
+#   schedule                        → guardia: manda avanti ciò che è fermo senza motivo
+#   workflow_dispatch               → lavoro o analisi su un numero, o un giro di guardia, a mano
+name: Catena
+run-name: >-
+  Catena: ${{
+    (github.event_name == 'workflow_dispatch' && inputs.azione != 'guardia' && format('{0} #{1}', inputs.azione, inputs.numero)) ||
+    ((github.event_name == 'issues' || github.event_name == 'issue_comment') &&
+     format('{0} #{1}', (github.event.label.name == 'analisi' || (github.event_name == 'issue_comment' && contains(github.event.issue.labels.*.name, 'analisi'))) && 'analisi' || 'lavoro', github.event.issue.number)) ||
+    (github.event_name == 'workflow_run' && format('unione {0}', github.event.workflow_run.head_branch)) ||
+    (github.event_name == 'pull_request' && format('chiusa #{0}', github.event.pull_request.number)) ||
+    'guardia' }}
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+  workflow_run:
+    workflows: [Verifica, Rilascio]
+    types: [completed]
+  pull_request:
+    types: [closed]
+  schedule:
+    - cron: "7,27,47 * * * *"
+  workflow_dispatch:
+    inputs:
+      azione:
+        description: Cosa fare
+        type: choice
+        options: [lavoro, analisi, guardia]
+        default: lavoro
+      numero:
+        description: Numero dell'issue (o della pull request della catena da riparare)
+        type: string
+        default: ""
+      nota:
+        description: Una riga per l'agente (facoltativa)
+        type: string
+        default: ""
+
+permissions: {}
+
+env:
+  MOTORE: ${{ github.workspace }}/motore/.catena/motore
+  REPO_DIR: ${{ github.workspace }}/repo
+  GH_REPO: ${{ github.repository }}
+  PROPRIETARIO: ${{ github.repository_owner }}
+
+jobs:
+  lavoro:
+    if: >-
+      (github.event_name == 'issues' && github.event.label.name == 'vai' &&
+       github.event.sender.login == github.repository_owner && !contains(github.event.issue.labels.*.name, 'analisi')) ||
+      (github.event_name == 'issue_comment' && github.event.comment.user.login == github.repository_owner &&
+       !contains(github.event.issue.labels.*.name, 'analisi') &&
+       (contains(github.event.issue.labels.*.name, 'domanda') || contains(github.event.issue.labels.*.name, 'fermo'))) ||
+      (github.event_name == 'workflow_dispatch' && inputs.azione == 'lavoro' && inputs.numero != '')
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    # Lungo apposta: un'issue grande può volere molte ore di lavoro. Al limite di utilizzo di
+    # Claude il job si chiude (non aspetta sul runner). Sotto le 24 ore di vita del token di Actions
+    timeout-minutes: 1380
+    environment: agenti
+    concurrency:
+      group: catena-lavoro-${{ github.event.issue.number || inputs.numero }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: write
+      packages: read
+    env:
+      NUMERO: ${{ github.event.issue.number || inputs.numero }}
+      EVENTO: ${{ github.event_name == 'issues' && 'etichetta' || github.event_name == 'issue_comment' && 'commento' || 'dispatch' }}
+      NOTA: ${{ inputs.nota }}
+    steps:
+      # Il motore e gli agenti dal ramo di questa esecuzione (develop, salvo un avvio a mano da
+      # un altro ramo)
+      - name: Il motore
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: motore
+          sparse-checkout: |
+            .catena
+            .claude/agents
+          persist-credentials: false
+
+      # Il checkout su cui lavora l'agente: senza credenziali, i push li fanno gli script
+      - name: Il progetto
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepara
+        id: prepara
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$MOTORE/lavoro.sh" prepara
+
+      - id: cache
+        if: steps.prepara.outputs.procedi == 'si'
+        run: bash "$MOTORE/cache.sh"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.prepara.outputs.procedi == 'si' && steps.cache.outputs.chiave != ''
+        with:
+          path: ${{ steps.cache.outputs.percorsi }}
+          key: ${{ steps.cache.outputs.chiave }}
+          restore-keys: ${{ steps.cache.outputs.prefisso }}
+
+      # Le dipendenze prima dell'agente. Se falliscono non ci si ferma: le sistema lui
+      - name: Dipendenze
+        if: steps.prepara.outputs.procedi == 'si'
+        continue-on-error: true
+        run: bash "$MOTORE/controlli.sh" installa
+
+      - name: Claude Code
+        if: steps.prepara.outputs.procedi == 'si'
+        run: npm install -g --silent "@anthropic-ai/claude-code@latest"
+
+      # Solo il token di Claude: niente token di GitHub nell'ambiente dell'agente
+      - name: Agente
+        if: steps.prepara.outputs.procedi == 'si'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: bash "$MOTORE/lavoro.sh" agente
+
+      # Il token dell'App nasce dopo l'agente: dura un'ora e serve fresco per push e pull request
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        id: app
+        if: always() && steps.prepara.outputs.procedi == 'si'
+        with:
+          client-id: ${{ vars.AGENTI_CLIENT_ID }}
+          private-key: ${{ secrets.AGENTI_APP_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Consegna
+        if: always() && steps.prepara.outputs.procedi == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: bash "$MOTORE/lavoro.sh" consegna
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.prepara.outputs.procedi == 'si'
+        with:
+          name: log
+          path: |
+            ${{ runner.temp }}/catena-log
+            ${{ runner.temp }}/catena/esito
+            ${{ runner.temp }}/catena/contesto
+            ${{ runner.temp }}/catena/controlli.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # Subito il passo dopo, senza aspettare l'orario della guardia. Solo se questo lancio è
+      # partito ed è arrivato in fondo: un lancio che non parte o si rompe non ne avvia altri
+      - name: Avanti
+        if: success() && steps.prepara.outputs.procedi == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: bash "$MOTORE/guardia.sh"
+
+  # L'analisi di un'issue scritta alla buona (.catena/motore/analisi.sh). Non tocca il codice e
+  # non entra nella coda dello sviluppo: può girare mentre un lavoro è in corso
+  analisi:
+    if: >-
+      (github.event_name == 'issues' && github.event.label.name == 'analisi' &&
+       github.event.sender.login == github.repository_owner) ||
+      (github.event_name == 'issue_comment' && github.event.comment.user.login == github.repository_owner &&
+       !github.event.issue.pull_request && contains(github.event.issue.labels.*.name, 'analisi') &&
+       (contains(github.event.issue.labels.*.name, 'domanda') || contains(github.event.issue.labels.*.name, 'fermo'))) ||
+      (github.event_name == 'workflow_dispatch' && inputs.azione == 'analisi' && inputs.numero != '')
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 120
+    environment: agenti
+    concurrency:
+      group: catena-analisi-${{ github.event.issue.number || inputs.numero }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+      actions: write
+    env:
+      NUMERO: ${{ github.event.issue.number || inputs.numero }}
+      EVENTO: ${{ github.event_name == 'issues' && 'etichetta' || github.event_name == 'issue_comment' && 'commento' || 'dispatch' }}
+      NOTA: ${{ inputs.nota }}
+    steps:
+      - name: Il motore
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: motore
+          sparse-checkout: |
+            .catena
+            .claude/agents
+          persist-credentials: false
+
+      # Il progetto da leggere: tutti i rami, per guardare quello della milestone se c'è
+      - name: Il progetto
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepara
+        id: prepara
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$MOTORE/analisi.sh" prepara
+
+      - name: Claude Code
+        if: steps.prepara.outputs.procedi == 'si'
+        run: npm install -g --silent "@anthropic-ai/claude-code@latest"
+
+      # Solo il token di Claude: niente token di GitHub nell'ambiente dell'agente
+      - name: Agente
+        if: steps.prepara.outputs.procedi == 'si'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: bash "$MOTORE/analisi.sh" agente
+
+      - name: Consegna
+        if: always() && steps.prepara.outputs.procedi == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$MOTORE/analisi.sh" consegna
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.prepara.outputs.procedi == 'si'
+        with:
+          name: log
+          path: |
+            ${{ runner.temp }}/catena-log
+            ${{ runner.temp }}/catena/esito
+            ${{ runner.temp }}/catena/contesto
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # Un giro di guardia: se l'issue ha già `vai` parte lo sviluppo; se l'analisi si è rotta
+      # riparte
+      - name: Avanti
+        if: always() && steps.prepara.outputs.procedi == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREDEFINITO: ${{ github.event.repository.default_branch }}
+        run: gh workflow run catena.yml --ref "$PREDEFINITO" -f azione=guardia
+
+  unione:
+    if: >-
+      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'cancelled' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      ((github.event.workflow_run.name == 'Verifica' &&
+        (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'workflow_dispatch')) ||
+       (github.event.workflow_run.name == 'Rilascio' && github.event.workflow_run.event == 'pull_request_review' &&
+        (startsWith(github.event.workflow_run.head_branch, 'release/') || startsWith(github.event.workflow_run.head_branch, 'hotfix/'))))
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 15
+    environment: agenti
+    # Un gruppo per ramo: in un gruppo solo, un'unione in attesa verrebbe annullata da quella dopo
+    concurrency:
+      group: catena-unione-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Il motore
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: motore
+          sparse-checkout: .catena
+          persist-credentials: false
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        id: app
+        with:
+          client-id: ${{ vars.AGENTI_CLIENT_ID }}
+          private-key: ${{ secrets.AGENTI_APP_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Unione
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          RAMO: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_CI: ${{ github.event.workflow_run.id }}
+          # La verifica all'approvazione di una release o di un hotfix: l'unica che unisce in master
+          MASTER: ${{ github.event.workflow_run.event == 'pull_request_review' && 'si' || 'no' }}
+        run: |
+          bash "$MOTORE/unione.sh" ramo "$RAMO"
+          bash "$MOTORE/guardia.sh"
+
+  # Una pull request chiusa da altri. L'evento di una pull request non entra nell'environment
+  # `agenti`: qui niente App, e ciò che la richiede (la pull request di una milestone) lo fa la
+  # guardia, lanciata in fondo. Le unioni fatte dalla catena le sistema già unione.sh
+  chiusa:
+    if: >-
+      github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.event.pull_request.merged && github.event.pull_request.base.ref == github.event.repository.default_branch &&
+        !startsWith(github.event.pull_request.head.ref, 'catena/') && !startsWith(github.event.pull_request.head.ref, 'milestone/') &&
+        !startsWith(github.event.pull_request.head.ref, 'epic/') &&
+        !startsWith(github.event.pull_request.head.ref, 'riporto/')) ||
+       ((startsWith(github.event.pull_request.head.ref, 'catena/') || startsWith(github.event.pull_request.head.ref, 'milestone/') ||
+         startsWith(github.event.pull_request.head.ref, 'epic/')) &&
+        (!github.event.pull_request.merged || github.event.pull_request.merged_by.type != 'Bot')))
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 10
+    concurrency:
+      group: catena-chiusa-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Il motore
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: motore
+          sparse-checkout: .catena
+          persist-credentials: false
+      - name: Ordine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RAMO: ${{ github.event.pull_request.head.ref }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          UNITA: ${{ github.event.pull_request.merged }}
+          PREDEFINITO: ${{ github.event.repository.default_branch }}
+        run: |
+          bash "$MOTORE/chiusa.sh" "$PR" "$RAMO" "$BASE" "$UNITA"
+          gh workflow run catena.yml --ref "$PREDEFINITO" -f azione=guardia
+
+  guardia:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.azione == 'guardia')
+    runs-on: ${{ fromJSON(vars.CATENA_RUNNER || '"ubuntu-24.04"') }}
+    timeout-minutes: 15
+    environment: agenti
+    concurrency:
+      group: catena-regia
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Il motore
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: motore
+          sparse-checkout: .catena
+          persist-credentials: false
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        id: app
+        with:
+          client-id: ${{ vars.AGENTI_CLIENT_ID }}
+          private-key: ${{ secrets.AGENTI_APP_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Guardia
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: bash "$MOTORE/guardia.sh"

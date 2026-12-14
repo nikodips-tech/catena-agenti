@@ -6,6 +6,7 @@ ramo_sviluppo: develop
 ramo_produzione: master
 prefisso_task: feat
 prefisso_hotfix: fix
+chiudi_issue: produzione            # le issue restano aperte con in-develop fino al rilascio
 
 container: ghcr.io/esempio/php-ci:8.3
 container_rete: host
@@ -15,9 +16,15 @@ filtro_errori: error|fail|FAILURES|Expected|Actual|\.php:[0-9]+
 
 file_test: (^|/)tests/.*Test\.php$
 file_e2e: (^|/)tests/Browser/|dusk
-file_protetti: ^config/|^\.env\.testing$
 docs: ^docs/|^README\.md$
-framework_test: PHPUnit
 
-modello_developer: sonnet
-turni_developer: 60
+# Gli agenti (.catena/LEGGIMI.md)
+revisione: si
+turni: 60
+contesto_massimo: 120000
+giri_controlli: 6
+lanci_massimi: 8
+analisi_lanci_massimi: 3
+attesa_limite_minuti: 0
+workflow_modificabili: no
+modello_sviluppo: opus              # forza il modello dell'agente di sviluppo (nel suo file: sonnet)

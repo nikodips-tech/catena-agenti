@@ -1,9 +1,8 @@
-# Il rilascio del progetto: quello condiviso della catena (nikodips-tech/catena-agenti). Non si
-# modifica: identico in tutti i progetti.
+# Il rilascio del progetto: i passi stanno in _rilascio.yml, gli script in .catena/rilascio.
 #   push in develop       → release (PR release/x.y.z), cache delle dipendenze, staging
 #   push in master        → tag x.y.z, issue chiuse, riporto in develop
 #   push di un tag x.y.z  → immagini con il tag e `.catena/deploy.sh produzione`
-#   approvazione          → verifica con le immagini sulla PR di release o di hotfix (poi l'unione in master, sviluppo.yml)
+#   approvazione          → verifica con le immagini sulla PR di release o di hotfix (poi l'unione in master, catena.yml)
 #   a mano                → staging-accendi, staging-spegni, produzione (con la versione)
 name: Rilascio
 
@@ -37,21 +36,21 @@ permissions:
 jobs:
   sviluppo:
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
-    uses: nikodips-tech/catena-agenti/.github/workflows/rilascio.yml@v3
+    uses: ./.github/workflows/_rilascio.yml
     with:
       evento: sviluppo
     secrets: inherit
 
   master:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    uses: nikodips-tech/catena-agenti/.github/workflows/rilascio.yml@v3
+    uses: ./.github/workflows/_rilascio.yml
     with:
       evento: master
     secrets: inherit
 
   tag:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    uses: nikodips-tech/catena-agenti/.github/workflows/rilascio.yml@v3
+    uses: ./.github/workflows/_rilascio.yml
     with:
       evento: tag
       versione: ${{ github.ref_name }}
@@ -60,7 +59,7 @@ jobs:
   # L'approvazione del proprietario su una PR di release o di hotfix: la verifica con le immagini
   # gira qui, dentro l'evento della PR, così il check `verifica / verifica` vale per la PR.
   # L'unione in master no: l'evento della PR non entra nell'environment `agenti` (il ref è
-  # refs/pull/N/merge). La fa sviluppo.yml, al workflow_run di questa corsa
+  # refs/pull/N/merge). La fa catena.yml, al workflow_run di questa corsa
   verifica:
     if: >-
       github.event_name == 'pull_request_review' && github.event.review.state == 'approved' &&
@@ -68,14 +67,14 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       (startsWith(github.event.pull_request.head.ref, 'release/') ||
        startsWith(github.event.pull_request.head.ref, 'hotfix/'))
-    uses: nikodips-tech/catena-agenti/.github/workflows/verifica.yml@v3
+    uses: ./.github/workflows/_verifica.yml
     with:
       immagini: si
     secrets: inherit
 
   manuale:
     if: github.event_name == 'workflow_dispatch'
-    uses: nikodips-tech/catena-agenti/.github/workflows/rilascio.yml@v3
+    uses: ./.github/workflows/_rilascio.yml
     with:
       evento: manuale
       azione: ${{ inputs.azione }}
