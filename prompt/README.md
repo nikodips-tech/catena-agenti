@@ -6,6 +6,9 @@ aggiornata di questo repository (clone o cartella estratta): da lì si leggono i
 copiano i file di `modello-repo/`. Dopo l'installazione il progetto non dipende più da questo
 repository.
 
+Con il plugin installato (README del repository, «Il plugin per Claude Code») basta
+`/catena:installa`: sceglie il prompt da solo e la cartella è quella del plugin.
+
 Tutti leggono prima `regole-sessione.md`. I prompt 1 e 2 eseguono poi `installazione.md`, che è
 uguale per entrambi. Alla fine di ogni prompt c'è il resoconto.
 

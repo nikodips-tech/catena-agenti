@@ -1,0 +1,12 @@
+{
+  "name": "catena-agenti",
+  "description": "La catena di agenti: Claude Code che porta una issue di GitHub fino alla pull request unita.",
+  "owner": { "name": "nikodips-tech" },
+  "plugins": [
+    {
+      "name": "catena",
+      "source": "./",
+      "description": "La catena di agenti in sessione: sviluppa una issue fino alla pull request, dettaglia una richiesta, scrive un'epic, installa la catena su GitHub Actions in un progetto."
+    }
+  ]
+}

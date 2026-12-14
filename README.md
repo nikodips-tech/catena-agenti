@@ -13,7 +13,7 @@ progetto come il resto del codice; una correzione che vale per tutti si riporta 
 | Per | Leggi |
 |---|---|
 | Capire come funziona e come si usa | [modello-repo/.catena/LEGGIMI.md](modello-repo/.catena/LEGGIMI.md) |
-| Metterla in un progetto | [prompt/README.md](prompt/README.md) (i prompt per Claude Code), [docs/permessi.md](docs/permessi.md), [docs/configurazione.md](docs/configurazione.md) |
+| Metterla in un progetto | il plugin (`/catena:installa`, più sotto) oppure [prompt/README.md](prompt/README.md) (i prompt per Claude Code), [docs/permessi.md](docs/permessi.md), [docs/configurazione.md](docs/configurazione.md) |
 | Decidere se passare dalle issue o fare la modifica direttamente | [docs/corsie.md](docs/corsie.md) |
 | La verifica delle pull request (l'unico check) | [docs/verifica.md](docs/verifica.md) |
 | Approvazione, staging, produzione, hotfix | [docs/rilascio.md](docs/rilascio.md) |
@@ -38,6 +38,28 @@ progetto come il resto del codice; una correzione che vale per tutti si riporta 
 Si ferma solo in tre casi: una domanda di dominio o di prodotto (`domanda`), il limite di
 utilizzo di Claude (riprende da sola dopo il reset), troppi lanci senza una pull request verde
 (`fermo`). Tutto il resto si riprova o si ripara da solo.
+
+## Il plugin per Claude Code
+
+Questo repository è anche un plugin di Claude Code: porta in sessione gli agenti della catena e
+quattro comandi. Si installa una volta, vale in ogni progetto:
+
+```
+/plugin marketplace add nikodips-tech/catena-agenti
+/plugin install catena@catena-agenti
+```
+
+| Comando | Cosa fa |
+|---|---|
+| `/catena:installa` | mette la catena nel progetto in cui sei (o la aggiorna dal modello): sceglie da solo il prompt giusto tra quelli di [prompt/](prompt/README.md), senza clonare questo repository |
+| `/catena:issue <n>` | sviluppa l'issue in sessione come farebbe la catena su GitHub: codice, test, controlli, revisione, pull request. Funziona anche in un progetto senza la catena |
+| `/catena:analisi <n o testo>` | trasforma una richiesta scritta alla buona in un task dettagliato, senza scrivere codice |
+| `/catena:epic <obiettivo>` | divide un obiettivo grande in task e apre l'epic |
+
+Nessun comando mette `vai`: il via alla catena su GitHub resta del proprietario. Il plugin non
+sostituisce la catena su GitHub Actions: serve a installarla e a fare in sessione lo stesso
+lavoro quando lo si vuole seguire da vicino. Per provarlo da una copia locale:
+`claude --plugin-dir <cartella di questo repository>`.
 
 ## Cosa va nel progetto
 

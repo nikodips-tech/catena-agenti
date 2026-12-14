@@ -14,8 +14,10 @@ dell'interfaccia. L'etichetta `vai` non la metti: farebbe partire anche la caten
 
 1. **Prepara.** `git status` pulito e `develop` aggiornato, altrimenti fermati. Leggi l'issue con
    i commenti (`gh issue view <n> --comments`) e, se c'è, la descrizione della milestone.
-2. **Ramo.** `catena/<n>`. La base è `milestone/<m>` se l'issue sta in una milestone (crealo da
-   `develop` se manca), altrimenti `develop`.
+2. **Ramo.** `catena/<n>`. La base è `epic/<e>` se l'issue è un task di un'epic (nel testo c'è
+   `<!-- catena:epic <e> -->`; con `Ramo: develop` nel testo dell'epic la base è `develop`),
+   `milestone/<m>` se sta in una milestone, altrimenti `develop`. Un ramo di base che manca si
+   crea da `develop`.
 3. **Sviluppo.** Segui le istruzioni dell'agente `catena-sviluppo`
    (`.claude/agents/catena-sviluppo.md`): piano, codice, test, documentazione. Le scelte
    tecniche sono tue; le domande di dominio o di prodotto le fai al proprietario in chat, tutte
