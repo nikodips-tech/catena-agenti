@@ -21,7 +21,8 @@ nel prompt che ti ha chiamato: lì stanno i documenti da leggere (`docs/`) e i f
   (`.catena/motore/`, `.catena/prove/`, `.catena/rilascio/`) si copia, non serve leggerlo.
 - **I file del modello si copiano identici.** Si adattano solo i file del progetto:
   `.catena/config.yml`, `.catena/controlli.sh`, `.catena/build.sh`, `.catena/deploy.sh`,
-  `CLAUDE.md`, `.github/CODEOWNERS`, `.claude/agents/product-owner.md`, `docs/prodotto/`.
+  `CLAUDE.md`, `.github/CODEOWNERS`, `.claude/agents/product-owner.md`, `docs/prodotto/`,
+  `docs/dominio/`.
 - **Gli script restano con le righe LF.** Dopo la copia controlla con `git ls-files --eol`
   che `.catena/**/*.sh` e i workflow non siano diventati CRLF.
 - **Non toccare niente fuori dal repo**: `~/.claude`, plugin, altre cartelle. La cartella

@@ -108,6 +108,9 @@ I criteri di accettazione sono il cuore del task:
 Per un `bug` il contesto dice cosa succede oggi, come si riproduce e cosa dovrebbe succedere
 (con la regola dei documenti che lo dice); il primo criterio è un test che riproduce il difetto.
 
+Se il progetto ha le regole di dominio numerate (`docs/dominio/`), nel contesto cita con il loro
+ID quelle che il task cambia e scrivi solo la differenza: com'è la regola e come diventa.
+
 Non inventare regole del dominio: se i documenti non decidono, è una domanda o una scelta
 dichiarata. Indicare i file da cui partire aiuta; prescrivere la soluzione no.
 
