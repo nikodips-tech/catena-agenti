@@ -43,7 +43,7 @@ utilizzo di Claude (riprende da sola dopo il reset), troppi lanci senza una pull
 ## Il plugin per Claude Code
 
 Questo repository è anche un plugin di Claude Code: porta in sessione gli agenti della catena e
-quattro comandi. Si installa una volta, vale in ogni progetto:
+cinque comandi. Si installa una volta, vale in ogni progetto:
 
 ```
 /plugin marketplace add nikodips-tech/catena-agenti
@@ -56,6 +56,7 @@ quattro comandi. Si installa una volta, vale in ogni progetto:
 | `/catena:issue <n>` | sviluppa l'issue in sessione come farebbe la catena su GitHub: codice, test, controlli, revisione, pull request. Funziona anche in un progetto senza la catena |
 | `/catena:analisi <n o testo>` | trasforma una richiesta scritta alla buona in un task dettagliato, senza scrivere codice |
 | `/catena:epic <obiettivo>` | divide un obiettivo grande in task e apre l'epic |
+| `/catena:mockup <n o testo>` | disegna il mockup della pagina (HTML statico, dati finti, stile del progetto); approvato, lo porta in `develop` con una pull request diretta in `docs/mockup/` e lo cita nell'issue |
 
 Nessun comando mette `vai`: il via alla catena su GitHub resta del proprietario. Il plugin non
 sostituisce la catena su GitHub Actions: serve a installarla e a fare in sessione lo stesso
