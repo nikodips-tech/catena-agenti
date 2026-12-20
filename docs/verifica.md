@@ -51,13 +51,21 @@ quel ramo:
 
 | Pull request | Verde | Rossa | Conflitti |
 |---|---|---|---|
-| Della catena (etichetta `catena`) | si unisce: squash per un task, merge commit per il ramo di una milestone | riparte l'agente, con i log della verifica | riparte l'agente: porta la base nel ramo e li risolve |
-| Diretta (`unione-automatica`, verso develop) | si unisce con uno squash | un commento al proprietario | un commento al proprietario |
+| Della catena (etichetta `catena`) | si unisce: squash per un task, merge commit per il ramo di una milestone | al primo rosso si rilanciano i job falliti; al secondo riparte l'agente, con i log della verifica | riparte l'agente: porta la base nel ramo e li risolve |
+| Diretta (`unione-automatica`, verso develop) | si unisce con uno squash | al primo rosso si rilanciano i job falliti; al secondo un commento al proprietario | un commento al proprietario |
 | Altre | niente | niente | niente |
 
 Una pull request della catena si unisce solo se il lavoro è stato consegnato: un ramo con un
 lavoro a metà (pausa, controlli rossi) non si unisce neanche a verifica verde. Se la verifica
 su un commit manca da più di un quarto d'ora, la catena la rilancia.
+
+Il rilancio dei job falliti (`gh run rerun <id> --failed`) si fa una volta sola: il tentativo lo
+dice GitHub (`gh run view <id> --json attempt`), niente stato da salvare. Se il rilancio non
+parte si va avanti come al secondo rosso. Lo fa il token di Actions, e GitHub può non far
+partire il `workflow_run` per una corsa rilanciata da quel token: l'esito lo raccoglie allora
+la guardia, al giro dopo (ogni 20 minuti). Per questo la guardia guarda anche le pull request
+dirette, non solo quella della catena in corso. Le pull request verso `master` non si
+rilanciano: lì decide l'approvazione.
 
 Le pull request verso master seguono un'altra strada (`docs/rilascio.md`).
 

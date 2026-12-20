@@ -5,12 +5,14 @@
 #   verifica verde   → si unisce (squash per un task, merge commit per il ramo di una milestone),
 #                      poi chiusa.sh: l'issue si chiude o resta `in-develop`, parte il task dopo
 #                      della milestone o, finiti i task, la sua pull request verso develop
-#   verifica rossa   → riparte l'agente, che riceve i log
+#   verifica rossa   → al primo rosso si rilanciano i soli job falliti (un test instabile non
+#                      costa un agente); al secondo riparte l'agente, che riceve i log
 #   verifica assente → la rilancia
 #   conflitti        → riparte l'agente, che porta la base nel ramo e li risolve
 #
 # Diretta (etichetta `unione-automatica`, non verso master: un lavoro fatto in sessione)
-#   verifica verde   → squash; rossa o in conflitto → un commento al proprietario
+#   verifica verde   → squash; rossa (al secondo rosso, come sopra) o in conflitto → un
+#                      commento al proprietario
 #
 # Verso master (ramo `release/*` o `hotfix/*`): solo dopo la verifica con le immagini che parte
 #   all'approvazione del proprietario (rilascio.yml), cioè con MASTER=si. Verde, approvata
@@ -113,6 +115,20 @@ fi
 case "$stato $conclusione" in
   "completed success") ;;
   "completed failure" | "completed timed_out")
+    # Primo rosso: si rilanciano i soli job falliti ed è finita lì. Il tentativo lo dice GitHub,
+    # niente stato da salvare. Se non si legge o il rilancio non parte, si va avanti come al secondo
+    if [ "$(gh_r run view "$id" --json attempt --jq .attempt || true)" = 1 ]; then
+      if gh_r run rerun "$id" --failed; then
+        log "verifica rossa sulla #$pr ($id), primo tentativo: rilancio i job falliti"
+        exit 0
+      fi
+      # Rifiutato perché un altro giro l'ha appena rilanciata: si aspetta quel rilancio
+      if [ "$(gh_r run view "$id" --json status,attempt --jq '"\(.status) \(.attempt)"' || true)" != "completed 1" ]; then
+        log "la verifica della #$pr ($id) è già stata rilanciata"
+        exit 0
+      fi
+      log "non riesco a rilanciare la verifica della #$pr ($id): vado avanti come al secondo rosso"
+    fi
     if [ "$tipo" = diretta ]; then
       log "verifica rossa sulla #$pr ($id)"
       avviso rossa "la verifica di questa pull request è rossa ([esecuzione]($(url_corsa "$id"))): non la unisco."

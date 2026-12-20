@@ -304,6 +304,10 @@ case "$*" in
   "pr view"*) src=$G/pr-view.json ;;
   "pr merge"*) echo "unione $*" >> $G/azioni; [ ! -e $G/unione-fallisce ]; exit ;;
   "run list"*) src=$G/run-list.json ;;
+  "run rerun"*) echo "rilancio $3 $4" >> $G/azioni
+    # già rilanciata da un altro giro: GitHub rifiuta e la corsa è di nuovo in coda
+    if [ -e $G/rilancio-altrui ]; then jq '.status = "queued" | .attempt = 2' $G/run-view.json > $G/rv && mv $G/rv $G/run-view.json; exit 1; fi
+    [ ! -e $G/rilancio-fallisce ]; exit ;;
   "run view"*) src=$G/run-view.json ;;
   "issue close"*) echo "chiusa $3" >> $G/azioni; exit 0 ;;
   "workflow run"*) echo "avvio $*" >> $G/azioni; exit 0 ;;
@@ -379,13 +383,44 @@ gira $M/unione.sh ramo diretta/cosa
 uguale "diretta: senza unione-automatica non si tocca" "$(cat $G/azioni)" ""
 prv diretta/cosa develop unione-automatica
 echo '[{"databaseId":7,"status":"completed","conclusion":"failure","createdAt":"2026-12-10T08:01:00Z"}]' > $G/run-list.json
-echo '{"jobs":[{"name":"verifica / verifica","conclusion":"failure"}]}' > $G/run-view.json
+rossa() { jq -n --argjson t "$1" '{status: "completed", attempt: $t, jobs: [{name: "verifica / verifica", conclusion: "failure"}]}' > $G/run-view.json; }
+rossa 1
 gira $M/unione.sh ramo diretta/cosa
-uguale "diretta: rossa, un commento al proprietario e nessun agente" "$(grep -c '^commento @capo la verifica di questa' $G/azioni) $(grep -c '^avvio\|^unione' $G/azioni)" "1 0"
+uguale "diretta: primo rosso, si rilanciano i job falliti e nessun commento" "$(cat $G/azioni)" "rilancio 7 --failed"
+rossa 2
+gira $M/unione.sh ramo diretta/cosa
+uguale "diretta: rossa, un commento al proprietario e nessun agente" "$(grep -c '^commento @capo la verifica di questa' $G/azioni) $(grep -c '^avvio\|^unione\|^rilancio' $G/azioni)" "1 0"
 echo '[{"body":"x <!-- catena:avviso-rossa abc -->","user":{"login":"bot"},"created_at":"2026-12-10T08:02:00Z","id":1}]' > $G/commenti.json
 gira $M/unione.sh ramo diretta/cosa
 uguale "diretta: lo stesso avviso non si ripete" "$(cat $G/azioni)" ""
 echo '[]' > $G/commenti.json
+# la guardia guarda le dirette anche senza il workflow_run (il rilancio l'ha fatto il token di Actions)
+jq -n '[{number: 5, pull_request: {}, labels: [{name: "unione-automatica"}]}]' > $G/con-unione-automatica.json
+rossa 1
+gira $M/guardia.sh
+uguale "guardia: una diretta al primo rosso, rilancio" "$(grep -c '^rilancio 7' $G/azioni)" "1"
+rossa 2
+gira $M/guardia.sh
+uguale "guardia: una diretta al secondo rosso, il commento" "$(grep -c '^commento @capo la verifica di questa' $G/azioni)" "1"
+rm $G/con-unione-automatica.json
+
+# della catena: verifica rossa. Al primo rosso un rilancio, al secondo l'agente
+prv catena/118 develop catena,task
+i 118 in-corso,vai,task > $G/issue-118.json; i 5 catena > $G/issue-5.json
+rossa 1
+gira $M/unione.sh ramo catena/118
+uguale "catena: primo rosso, un rilancio dei job falliti e nessun agente" "$(cat $G/azioni)" "rilancio 7 --failed"
+rossa 2
+gira $M/unione.sh ramo catena/118
+uguale "catena: secondo rosso, riparte l'agente" "$(grep -c '^avvio workflow run catena.yml .*numero=118' $G/azioni) $(grep -c '^rilancio' $G/azioni)" "1 0"
+rossa 1; touch $G/rilancio-fallisce
+gira $M/unione.sh ramo catena/118
+uguale "catena: rilancio non riuscito, riparte l'agente" "$(grep -c '^rilancio' $G/azioni) $(grep -c '^avvio workflow run catena.yml .*numero=118' $G/azioni)" "1 1"
+rm $G/rilancio-fallisce
+rossa 1; touch $G/rilancio-altrui
+gira $M/unione.sh ramo catena/118
+uguale "catena: rilancio rifiutato perché già rilanciata da un altro giro, nessun agente" "$(grep -c '^rilancio' $G/azioni) $(grep -c '^avvio' $G/azioni)" "1 0"
+rm $G/rilancio-altrui
 
 # della catena: verde → squash con «Closes» verso una milestone, «Refs» verso develop
 prv catena/118 milestone/1 catena,task

@@ -20,8 +20,9 @@ Lint, tipi e test esistenti (nessun test nuovo: non cambia comportamento).
 Cosa succede dopo, senza altri interventi: la verifica parte (la PR l'ha aperta il
 proprietario, non un token di Actions); a verifica verde il job `unione` di `catena.yml` fa lo
 squash con il titolo della PR (ha già il prefisso) e il suo numero, cancella il ramo e, se lo
-staging automatico è acceso, lo aggiorna. Se la verifica è rossa o c'è un conflitto arriva solo
-un commento: non parte nessun agente.
+staging automatico è acceso, lo aggiorna. Al primo rosso si rilanciano i soli job falliti; se la
+verifica è rossa anche la seconda volta, o c'è un conflitto, arriva solo un commento: non parte
+nessun agente.
 
 Se la PR nasce da una issue, nel corpo va `Refs #n` (mai `Closes`): all'unione l'issue riceve
 `in-develop` e la chiude il rilascio.
