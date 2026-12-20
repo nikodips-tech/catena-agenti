@@ -39,8 +39,10 @@ echo '{"is_error":false,"subtype":"success","result":"fatto, nessun limit reache
 echo '{"is_error":true,"subtype":"error_during_execution","result":"API Error: 529 overloaded"}' > /tmp/err.json
 limite_claude /tmp/err.json /dev/null > /dev/null && rc=0 || rc=$?
 uguale "errore generico non è il limite" "$rc" "1"
-r=$(limite_reset "You've hit your weekly limit · resets Dec 14, 1pm (Europe/Rome)")
-uguale "limite settimanale con fuso" "$r" "$(( $(TZ=Europe/Rome date -d 'Dec 14 1pm' +%s) + 300 ))"
+# il giorno fra tre giorni: con una data fissa la prova scade (un reset passato vale per domani)
+g=$(LC_ALL=C date -u -d '+3 days' '+%b %-d')
+r=$(limite_reset "You've hit your weekly limit · resets $g, 1pm (Europe/Rome)")
+uguale "limite settimanale con fuso" "$r" "$(( $(TZ=Europe/Rome date -d "$g 1pm" +%s) + 300 ))"
 r=$(limite_reset "Claude usage limit reached|1796900000")
 uguale "limite con epoch" "$r" "1796900300"
 
