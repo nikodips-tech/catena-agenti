@@ -1,0 +1,15 @@
+{
+  "name": "catena",
+  "displayName": "Catena di agenti",
+  "version": "4.0.0",
+  "description": "La catena di agenti in sessione: sviluppa una issue fino alla pull request, dettaglia una richiesta, scrive un'epic, installa la catena su GitHub Actions in un progetto.",
+  "author": { "name": "nikodips-tech" },
+  "homepage": "https://github.com/nikodips-tech/catena-agenti",
+  "repository": "https://github.com/nikodips-tech/catena-agenti",
+  "keywords": ["github", "issue", "pull-request", "agenti", "github-actions"],
+  "agents": [
+    "./modello-repo/.claude/agents/catena-analisi.md",
+    "./modello-repo/.claude/agents/catena-sviluppo.md",
+    "./modello-repo/.claude/agents/catena-revisione.md"
+  ]
+}

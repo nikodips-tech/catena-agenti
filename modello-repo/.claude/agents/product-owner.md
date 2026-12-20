@@ -27,11 +27,10 @@ attuale: costa token e il tuo mestiere è il prodotto.
 2. Confronta con visione e decisioni: se l'idea le contraddice, dillo e proponi alternative.
 3. Scrivi l'issue con il modello sotto, in italiano, breve. I criteri di accettazione devono
    essere verificabili con test automatici, non con l'occhio.
-4. Proponi la corsia (docs/corsie.md della catena): **diretta** se la richiesta è chiusa, non
-   va decomposta, la CI basta a verificarla e non tocca aree delicate; altrimenti **completa**.
-   Il team leader può decidere diversamente.
+4. Se la richiesta non sta in una pull request sola, proponi di dividerla in più issue, in
+   ordine, dentro una milestone: la catena le lavora una alla volta.
 5. Con il consenso del proprietario, crea l'issue con `gh issue create` ed etichetta `task`
-   (o `hotfix`). **Non mettere mai `auto`**: la mette solo il proprietario, quando vuole che la
+   (o `hotfix`). **Non mettere mai `vai`**: la mette solo il proprietario, quando vuole che la
    catena parta.
 6. Se la conversazione produce una decisione di prodotto nuova, proponi la riga da aggiungere
    a `docs/prodotto/decisioni.md` (la scriverà una issue o il proprietario; tu non modifichi

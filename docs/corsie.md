@@ -1,67 +1,68 @@
 # Le corsie
 
-Una sola regola, non un elenco di eccezioni.
+Una modifica entra in `develop` in due modi: da un'issue, con la catena, oppure direttamente da
+una sessione di Claude Code. Una sola regola per scegliere, non un elenco di eccezioni.
 
 ## Il criterio
 
-La catena completa compra tre garanzie: una **specifica scritta** da chi conosce il codice,
-una **decomposizione in sottotask** sviluppati uno alla volta in TDD, una **revisione
-indipendente**. Costano token e tempo. Una modifica va in **corsia diretta** quando nessuna
-delle tre aggiunge qualcosa, cioè quando valgono tutte queste condizioni:
+La catena dà tre cose: una **richiesta scritta** che resta (l'issue, se serve riscritta
+dall'analisi in forma di task), un agente che lavora da solo **fino ai controlli completi
+verdi**, e una **revisione con occhi nuovi** prima della pull request. Costano token e tempo.
+Una modifica va in **corsia diretta** quando nessuna delle tre aggiunge qualcosa, cioè quando
+valgono tutte queste condizioni:
 
-1. **Chiusa.** Chi ha il contesto (la conversazione, l'issue) sa già esattamente cosa fare:
-   nessuna decisione di progettazione resta aperta.
-2. **Indivisibile.** Si consegna in una sola PR, in una sola sessione, senza decomporla.
-3. **Verificabile dai controlli.** Lint, tipi e test del progetto bastano a dire che è giusta; chi
-   la fa scrive i test che servono nella stessa passata.
+1. **Chiusa.** Chi ha il contesto (la conversazione) sa già esattamente cosa fare: nessuna
+   decisione resta aperta.
+2. **Indivisibile.** Si consegna in una sola pull request, in una sola sessione.
+3. **Verificabile dai controlli.** Lint, tipi e test del progetto bastano a dire che è giusta;
+   chi la fa scrive i test che servono nella stessa passata.
 4. **Fuori dalle aree delicate.** Non tocca dati esistenti del database, autenticazione,
    pagamenti, segreti, `.github/`, `CLAUDE.md`, `.claude/`, migrazioni distruttive.
 
-Se una condizione manca, **corsia completa**. Nel dubbio, completa. La dimensione in righe
-non conta: un file di cinquanta righe chiuso e verificabile è diretto; una riga in una
-migrazione è completa.
+Se una condizione manca, issue. Nel dubbio, issue. La dimensione in righe non conta: un file di
+cinquanta righe chiuso e verificabile è diretto; una riga in una migrazione passa dall'issue.
 
 ## Chi decide
 
 Chi ha il contesto in quel momento, e lo scrive:
 
-| Dove si è | Chi decide | Cosa fa in corsia diretta |
+| Dove si è | Chi decide | Cosa succede |
 |---|---|---|
-| Claude Code nel repo, claude.ai con il repo collegato | Claude nella sessione, con il proprietario | ramo, modifica, PR con `task` (o `hotfix`) e `unione-automatica`; nel corpo `Corsia: diretta` e il motivo |
-| Issue con `auto` | il team leader | `corsia: diretta` in `esito.json`: parte un developer solo, codice e test insieme, poi la PR |
-| Product owner | propone nell'issue (`Corsia proposta`) | il team leader decide |
+| Claude Code nel repository | Claude nella sessione, con il proprietario | corsia diretta: ramo, modifica, pull request con `task` e `unione-automatica`; nel corpo `Corsia: diretta` e il motivo |
+| Agente `product-owner` | propone nell'issue (`Corsia proposta`) | decide il proprietario: mette `vai`, oppure chiede la modifica in sessione |
+| Issue con `vai` | il proprietario, mettendo l'etichetta | la catena: un agente, i controlli, la revisione, la pull request con `catena` |
 
-La decisione è sempre leggibile dopo: nella PR o nella specifica.
+La decisione è sempre leggibile dopo: nella pull request.
+
+Un'issue si può sviluppare anche in sessione come farebbe la catena, con la skill `/catena`
+(stesse istruzioni, stessi controlli): serve quando il proprietario vuole seguire il lavoro da
+vicino. Non è la corsia diretta: la pull request ha `catena` e la unisce la catena.
 
 ## Cosa resta uguale nelle due corsie
 
 - La **verifica** e il **controllo obbligatorio** del ruleset.
-- L'**unione** (`unione.yml`): a verifica verde, squash con il prefisso giusto, ramo cancellato.
-  Vale per qualsiasi PR verso `develop` con `unione-automatica`, da qualunque corsia.
-- Le **regole dei file protetti**.
-- **Mai in master da soli**: la PR verso `master` (hotfix compresi) la unisce sempre il
-  proprietario; l'unione la salta anche se ha `unione-automatica`.
+- L'**unione** (job `unione` di `catena.yml`): a verifica verde, squash con il prefisso giusto,
+  ramo cancellato. Vale per le pull request della catena e per quelle dirette verso `develop`
+  con `unione-automatica`.
+- Le issue citate con `Refs #n` da una pull request unita in `develop` ricevono `in-develop`:
+  le chiude il rilascio.
+- **Mai in master da soli**: una pull request verso `master` (release e hotfix) si unisce solo
+  dopo l'approvazione del proprietario; `unione-automatica` lì non conta.
 
-## Corsia diretta da una sessione: la procedura per Claude
+Cosa cambia: con la verifica rossa (anche dopo il rilancio dei job falliti, che vale per
+tutte e due) o un conflitto, su una pull request della catena riparte l'agente; su una diretta
+arriva solo un commento al proprietario.
+
+## Corsia diretta: la procedura per Claude
 
 1. Verifica il criterio ad alta voce, in una riga, e dillo al proprietario.
-2. Ramo da `develop` con un nome parlante (`diretta/<slug>`); per un hotfix da `master`
-   (`hotfix/<slug>`).
+2. Ramo da `develop` con un nome parlante (`diretta/<slug>`); per un hotfix da `master`, con
+   la versione che uscirà nel nome (`hotfix/x.y.z`: il tag la legge da lì).
 3. Modifica, test che servono, controlli locali se il progetto li prevede.
 4. Commit con il prefisso del release (`feat:`, `fix:`, `docs:`, `chore:`).
-5. PR verso `develop` (o `master`) con titolo prefissato, corpo come
+5. Pull request verso `develop` (o `master`) con titolo prefissato, corpo come
    `docs/esempi/pr-diretta.md`, etichetta `task` (o `hotfix`). Solo verso `develop` anche
-   `unione-automatica`, se il proprietario non ha chiesto di unirla lui; un hotfix lo unisce
-   sempre lui.
-6. Niente altro: la verifica, l'unione, la release e lo staging fanno il resto.
-
-## Corsia diretta da un'issue: cosa cambia nella catena
-
-- La specifica è breve e contiene la riga `Corsia: diretta`; nessuna sub-issue.
-- Il developer riceve l'issue come lavoro, scrive test e codice come sempre, ha i soliti 2
-  tentativi.
-- Niente revisore né editor: la PR si apre subito, con `unione-automatica`. Eccezione: se il
-  developer ha modificato o cancellato test della base, prima della PR parte il revisore (che
-  giudica la modifica con le note del developer); vale anche dopo una riparazione della verifica.
-- Se il developer fallisce 2 volte, l'escalation al team leader può `riformula`re: la catena
-  passa alla corsia completa (nuova `## Specifica` con `Corsia: completa` e sub-issue).
+   `unione-automatica`, se il proprietario non ha chiesto di guardarla prima. Un'issue si cita
+   con `Refs #n`, mai `Closes`.
+6. Niente altro: la verifica, l'unione, la release e lo staging fanno il resto. Un hotfix
+   aspetta l'approvazione del proprietario (`docs/rilascio.md`).

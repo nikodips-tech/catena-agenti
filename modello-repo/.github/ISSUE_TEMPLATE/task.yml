@@ -1,5 +1,5 @@
 name: Task
-description: Lavoro normale, verso develop. La catena parte quando il proprietario mette `auto`.
+description: Lavoro normale, verso develop. La catena parte quando il proprietario mette `vai`.
 labels: [task]
 body:
   - type: textarea
@@ -31,13 +31,3 @@ body:
     attributes:
       label: Fuori ambito
       description: Cosa non fa parte di questa issue.
-  - type: dropdown
-    id: corsia
-    attributes:
-      label: Corsia proposta
-      description: Diretta se la richiesta è chiusa, indivisibile, verificabile dalla CI e fuori dalle aree delicate. Decide il team leader.
-      options:
-        - lascio decidere al team leader
-        - diretta
-        - completa
-      default: 0

@@ -1,6 +1,7 @@
 #!/bin/sh
 # I controlli del progetto (Node, app in app/). La catena li lancia nel container di config.yml,
-# con il repository in /lavoro. Un verbo che il progetto non ha esce 0.
+# con il repository in /lavoro: li usano l'agente e la verifica. Un verbo che il progetto non ha
+# esce 0.
 set -eu
 cd app
 

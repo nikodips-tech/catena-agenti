@@ -5,18 +5,28 @@ ramo_sviluppo: develop
 ramo_produzione: master
 prefisso_task: feat
 prefisso_hotfix: fix
+chiudi_issue: unione
 
 container: node:22-alpine
 container_rete: host
+container_opzioni: -e npm_config_cache=/lavoro/app/.cache/npm
 cache: app/.cache/npm
 cache_chiave: app/package-lock.json
-container_opzioni: -e npm_config_cache=/lavoro/app/.cache/npm
 
 file_test: \.(test|spec)\.[^/]+$
 file_e2e: (^|/)(e2e|e2e-screenshots)/|playwright\.config|\.e2e\.
 docs: ^docs/|^README\.md$
-framework_test: Vitest
 
 # Staging (serve .catena/deploy.sh)
 # staging: si
 # staging_url: https://staging.esempio.it
+
+# Gli agenti (.catena/LEGGIMI.md): i valori del modello
+revisione: si
+turni: 60
+contesto_massimo: 120000
+giri_controlli: 6
+lanci_massimi: 8
+analisi_lanci_massimi: 3
+attesa_limite_minuti: 0
+workflow_modificabili: no

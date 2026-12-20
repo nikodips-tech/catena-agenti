@@ -1,17 +1,28 @@
 # I prompt da incollare in Claude Code
 
-Cinque prompt per i progetti, uno per il repository della catena. Ognuno in una **nuova
-sessione** di Claude Code. Sostituisci `<CARTELLA>` con il percorso di una copia locale della
-catena (clone o cartella estratta), che serve solo per leggere i documenti: i progetti usano
-la catena da GitHub.
+Quattro prompt, uno per situazione. Ognuno in una **nuova sessione** di Claude Code aperta
+**nella cartella del progetto**. Sostituisci `<CARTELLA>` con il percorso di una copia locale
+aggiornata di questo repository (clone o cartella estratta): da lì si leggono i documenti e si
+copiano i file di `modello-repo/`. Dopo l'installazione il progetto non dipende più da questo
+repository.
 
-Tutti leggono prima `regole-sessione.md`; i prompt 1 e 2 eseguono poi
-`installazione.md`, che è uguale per entrambi (installano la v3). Alla fine di ogni prompt il resoconto.
+Con il plugin installato (README del repository, «Il plugin per Claude Code») basta
+`/catena:installa`: sceglie il prompt da solo e la cartella è quella del plugin.
+
+Tutti leggono prima `regole-sessione.md`. I prompt 1 e 2 eseguono poi `installazione.md`, che è
+uguale per entrambi. Alla fine di ogni prompt c'è il resoconto.
+
+| Il progetto | Prompt |
+|---|---|
+| non ha niente di Claude | 1 |
+| ha `CLAUDE.md`, workflow di Claude o un metodo precedente (non la v3) | 2 |
+| usa la catena v3 (`uses: …@v3`, `sviluppo.yml`) | 3 |
+| ha già la catena v4 e il modello è cambiato | 4 |
 
 ## 1. Un repository nuovo
 
 Un repository senza niente di Claude e senza workflow, o con workflow che non c'entrano con
-Claude e che restano. Sessione aperta **nella cartella del repository**:
+Claude e che restano.
 
 ```
 Leggi <CARTELLA>/prompt/1-repo-nuovo.md ed eseguilo in questo repository. La cartella della catena è <CARTELLA>.
@@ -19,53 +30,39 @@ Leggi <CARTELLA>/prompt/1-repo-nuovo.md ed eseguilo in questo repository. La car
 
 ## 2. Un repository con un'impostazione precedente
 
-Un repository che ha già `CLAUDE.md`, `.claude/`, workflow di Claude o di una versione
-precedente del metodo (CI, release, tag, chiusura delle issue, catena copiata). Si cancella
-tutto il vecchio e si installa da zero. Sessione aperta **nella cartella del repository**:
+Un repository che ha già `CLAUDE.md`, `.claude/`, workflow di Claude o di un metodo precedente
+(CI, release, tag, chiusura delle issue, una vecchia copia della catena). Si cancella tutto il
+vecchio e si installa da zero.
 
 ```
 Leggi <CARTELLA>/prompt/2-repo-esistente.md ed eseguilo in questo repository. La cartella della catena è <CARTELLA>.
 ```
 
-## 3. Un progetto che passa da v1 a v2
+## 3. Un progetto che passa dalla v3 alla v4
 
-Un repository che usa già la catena con `@v1`. Sessione aperta **nella cartella del repository**:
-
-```
-Leggi <CARTELLA>/prompt/3-passa-a-v2.md ed eseguilo in questo repository. La cartella della catena è <CARTELLA>.
-```
-
-## 4. Un progetto che passa da v2 a v3
-
-Un repository che usa già la catena con `@v2`: la cartella `.catena/` con gli script dei
-controlli (e, se serve, di build e deploy), i tre workflow nuovi, un solo check
-(`verifica / verifica`). Regole dei rami ed environment cambiano solo con il via del
-proprietario. Sessione aperta **nella cartella del repository**:
+Un repository che usa la catena con `@v3`: tre workflow che richiamano il repository condiviso
+e sei ruoli. Si copia il modello nel progetto, si tolgono `sviluppo.yml` e i `uses: …@v3`, si
+tengono `config.yml`, `controlli.sh`, `build.sh` e `deploy.sh` del progetto, cambiano le
+etichette (`auto` diventa `vai`) e gli agenti. App, environment, segreti e ruleset restano.
 
 ```
-Leggi <CARTELLA>/prompt/4-passa-a-v3.md ed eseguilo in questo repository. La cartella della catena è <CARTELLA>.
+Leggi <CARTELLA>/prompt/3-da-v3.md ed eseguilo in questo repository. La cartella della catena è <CARTELLA>.
 ```
 
-## 5. Allineare un progetto v3 al modello
+## 4. Aggiornare un progetto v4 dal modello
 
-Quando la catena cambia i workflow del modello (identici in tutti i progetti). Sessione aperta
-**nella cartella del repository**:
-
-```
-Leggi <CARTELLA>/prompt/5-allinea-al-modello.md ed eseguilo in questo repository. La cartella della catena è <CARTELLA>.
-```
-
-## 0. Pubblicare la catena (una volta sola)
-
-Serve solo se il repository della catena non esiste ancora su GitHub:
+Quando il modello cambia: si ricopiano motore, prove, workflow e agenti, senza toccare i file
+del progetto, e si rilanciano le prove.
 
 ```
-Leggi <CARTELLA>/prompt/0-pubblica-catena.md ed eseguilo. La cartella della catena è <CARTELLA>.
+Leggi <CARTELLA>/prompt/4-aggiorna-dal-modello.md ed eseguilo in questo repository. La cartella della catena è <CARTELLA>.
 ```
 
 ## Dopo
 
-La prova vera la fai tu: una issue piccola e reale con `task`, poi `auto`. Prima su un
-progetto, poi sugli altri. Se qualcosa non va, la correzione si fa nel repository della catena
-e si ripubblica il tag (`README.md` della catena, sezione Versioni): nessun progetto va
-ritoccato.
+La prova vera la fai tu: una issue piccola e reale con `task`, poi `vai`. Prima su un progetto,
+poi sugli altri. Come si usa la catena da lì in poi è in `.catena/LEGGIMI.md` del progetto.
+
+Se qualcosa non va, la correzione si fa nel progetto, come per il resto del codice: il motore
+ha le sue prove (`bash .catena/prove/gira.sh`). Una correzione che vale per tutti si riporta
+qui, in `modello-repo/`, e gli altri progetti la prendono con il prompt 4.

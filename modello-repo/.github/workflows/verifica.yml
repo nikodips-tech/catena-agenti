@@ -1,16 +1,16 @@
-# La verifica del progetto: quella condivisa della catena (nikodips-tech/catena-agenti), con i
-# controlli di .catena/controlli.sh nel container di .catena/config.yml. Non si modifica: identico
-# in tutti i progetti. Il check obbligatorio nelle regole di develop e master è `verifica / verifica`.
+# La verifica del progetto: i passi stanno in _verifica.yml, con i controlli di
+# .catena/controlli.sh nel container di .catena/config.yml e gli script di .catena/rilascio.
+# Il check obbligatorio nelle regole di develop e master è `verifica / verifica`.
 #
 # Le PR di release non hanno la verifica sulla PR: parte all'approvazione del proprietario,
 # dentro rilascio.yml (job `verifica`, con le immagini), e dà il check alla PR.
-# Le PR dei task di una milestone vanno verso il suo ramo `milestone/<n>` (docs/milestone.md).
+# Le PR dei task di una milestone vanno verso il suo ramo `milestone/<n>` (docs/milestone.md); quelle dei task di una epic verso `epic/<n>`.
 name: Verifica
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    branches: [develop, master, "milestone/**"]
+    branches: [develop, master, "milestone/**", "epic/**"]
   workflow_dispatch:
     inputs:
       immagini:
@@ -31,7 +31,7 @@ concurrency:
 jobs:
   verifica:
     if: ${{ !startsWith(github.head_ref, 'release/') }}
-    uses: nikodips-tech/catena-agenti/.github/workflows/verifica.yml@v3
+    uses: ./.github/workflows/_verifica.yml
     with:
       immagini: ${{ inputs.immagini || 'no' }}
     secrets: inherit

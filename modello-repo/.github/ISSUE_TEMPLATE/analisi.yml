@@ -1,0 +1,11 @@
+name: Da analizzare
+description: Scrivi la richiesta come ti viene. La catena la riscrive in forma di task; poi la leggi e metti `vai`.
+labels: [analisi]
+body:
+  - type: textarea
+    id: richiesta
+    attributes:
+      label: Richiesta
+      description: Cosa vuoi ottenere, con parole tue. Se hai già deciso qualcosa, o c'è qualcosa che non vuoi, scrivilo.
+    validations:
+      required: true
