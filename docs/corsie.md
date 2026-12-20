@@ -49,8 +49,9 @@ vicino. Non è la corsia diretta: la pull request ha `catena` e la unisce la cat
 - **Mai in master da soli**: una pull request verso `master` (release e hotfix) si unisce solo
   dopo l'approvazione del proprietario; `unione-automatica` lì non conta.
 
-Cosa cambia: con la verifica rossa o un conflitto, su una pull request della catena riparte
-l'agente; su una diretta arriva solo un commento al proprietario.
+Cosa cambia: con la verifica rossa (anche dopo il rilancio dei job falliti, che vale per
+tutte e due) o un conflitto, su una pull request della catena riparte l'agente; su una diretta
+arriva solo un commento al proprietario.
 
 ## Corsia diretta: la procedura per Claude
 

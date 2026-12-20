@@ -30,7 +30,7 @@ Come si usa una milestone è in `.catena/LEGGIMI.md`. Qui i dettagli.
 | Task dopo | `vai` al primo task aperto senza `domanda` né `fermo`; lo avvia la guardia | `milestone_avanti` in `comune.sh` |
 | Ultimo task unito | pull request `milestone/<n>` → develop, con `catena` e `task` | `milestone_avanti`, App |
 | Pull request della milestone verde | merge commit in develop (i commit dei task arrivano con i loro prefissi: le note della release li trovano), ramo cancellato, milestone chiusa | `unione.sh`, `chiusa.sh` |
-| Verifica rossa o conflitti con develop sulla pull request della milestone | riparte l'agente sul ramo della milestone: porta dentro develop, risolve, fa tornare verde | `unione.sh`, `lavoro.sh` |
+| Verifica rossa (al secondo tentativo: il primo rosso rilancia i job falliti) o conflitti con develop sulla pull request della milestone | riparte l'agente sul ramo della milestone: porta dentro develop, risolve, fa tornare verde | `unione.sh`, `lavoro.sh` |
 | Un passaggio saltato (task dopo, o pull request finale) | lo recupera la guardia: guarda le milestone aperte che hanno già il loro ramo e nessun task in attesa del proprietario | `guardia.sh` |
 
 Finché la milestone ha un task aperto, la pull request verso develop non si apre.

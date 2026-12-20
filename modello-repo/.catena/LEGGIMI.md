@@ -28,8 +28,9 @@ riportata anche lì.
    `vai` va su di lei (sotto, «Le epic»).
 3. Se arriva una **domanda** (etichetta `domanda`), rispondi con un commento: riparte da sola.
    Le domande di dominio arrivano di preferenza dall'analisi, tutte insieme, prima del via.
-4. La pull request si unisce da sola a verifica verde. In `master` non entra niente senza la tua
-   approvazione sulla pull request di release.
+4. La pull request si unisce da sola a verifica verde. Al primo rosso la catena rilancia i soli
+   job falliti; se è rossa anche la seconda volta riparte l'agente. In `master` non entra niente
+   senza la tua approvazione sulla pull request di release.
 
 Un avvio a mano: workflow **Catena** → Run workflow → `lavoro` e il numero. Senza una nota non
 riparte un'issue che aspetta te (`domanda`, `fermo`) né una già consegnata: lì serve la nota, o
@@ -172,8 +173,9 @@ limite di Claude, tetto di tre tentativi), e la guardia la riprende allo stesso 
 L'unione guarda anche due tipi di pull request che non nascono da un'issue con `vai`:
 
 - **Dirette** (un lavoro fatto in sessione, etichetta `unione-automatica`, verso `develop`): a
-  verifica verde si uniscono con uno squash. Se la verifica è rossa o c'è un conflitto la
-  catena ti avvisa con un commento e non fa altro: non parte nessun agente.
+  verifica verde si uniscono con uno squash. Se la verifica è rossa (anche dopo il rilancio dei
+  job falliti) o c'è un conflitto la catena ti avvisa con un commento e non fa altro: non parte
+  nessun agente.
 - **Release e hotfix verso `master`** (rami `release/*` e `hotfix/*`): si uniscono, con un
   merge commit, solo dopo la verifica con le immagini che parte alla tua approvazione, e solo
   se l'approvazione è sull'ultimo commit. Il resto del rilascio (tag, produzione, riporto in

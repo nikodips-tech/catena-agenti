@@ -28,8 +28,9 @@ progetto come il resto del codice; una correzione che vale per tutti si riporta 
 2. Metti `vai`. L'agente di sviluppo lavora sul ramo `catena/<numero>` con il checkout intero,
    git in locale, la rete e il container dei controlli. Finisce solo con i controlli completi
    verdi; poi una seconda sessione rilegge il lavoro contro l'issue e corregge ciò che trova.
-3. La pull request si unisce da sola a verifica verde. Con la verifica rossa o un conflitto
-   riparte l'agente.
+3. La pull request si unisce da sola a verifica verde. Con la verifica rossa si rilanciano
+   prima i soli job falliti (un test instabile non costa una sessione); se è rossa di nuovo, o
+   c'è un conflitto, riparte l'agente.
 4. Un lavoro in più task è un'**epic**: un'issue con l'elenco dei task come caselle. Metti
    `vai` sull'epic e la catena crea e dettaglia un task alla volta, quando tocca a lui; alla
    fine confronta il risultato con l'epic intera prima di portarlo in `develop`.

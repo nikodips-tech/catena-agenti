@@ -4,9 +4,13 @@
 # morto, un evento perso o un errore di GitHub non fermano la catena, al più la ritardano.
 #   - le analisi (etichetta `analisi`) ferme senza motivo ripartono: non stanno nella coda dello
 #     sviluppo, si guardano anche mentre un lavoro è in corso;
+#   - le pull request dirette (`unione-automatica`) passano da unione.sh: anche loro fuori dalla
+#     coda. Un rilancio della verifica fatto con il token di Actions può non far partire il
+#     `workflow_run` (vale per gli eventi di quel token): il suo esito lo raccoglie qui;
 #   - se un lavoro è in corso o in coda, non tocca altro;
 #   - l'issue `in-corso` (una sola): in pausa per il limite → aspetta l'ora scritta; con una pull
-#     request aperta → unione.sh (verde: unisce; rossa: agente; assente: rilancia); senza → agente;
+#     request aperta → unione.sh (verde: unisce; rossa: rilancia i job falliti la prima volta,
+#     poi agente; assente: rilancia); senza → agente;
 #   - nessuna in corso: parte la più vecchia con `vai`; se non ce n'è, manda avanti le milestone
 #     già avviate rimaste a metà (task dopo, o pull request verso develop).
 # `domanda` e `fermo` aspettano il proprietario e non tengono la coda.
@@ -23,6 +27,11 @@ for a in $(gh_r api --paginate "repos/$GH_REPO/issues?state=open&labels=$E_ANALI
   if [ -n "$dopo" ] && [ "$(adesso)" -lt "$dopo" ]; then continue; fi
   [ "$(analisi_attive "$a")" -eq 0 ] || continue
   avvia_analisi "$a" || true
+done
+
+for p in $(gh_r api --paginate "repos/$GH_REPO/issues?state=open&labels=$E_UNIONE&per_page=100" \
+    --jq '.[] | select(.pull_request != null) | .number' || true); do
+  bash "$MOTORE/unione.sh" pr "$p" || true
 done
 
 attivi=$(lavori_attivi)
