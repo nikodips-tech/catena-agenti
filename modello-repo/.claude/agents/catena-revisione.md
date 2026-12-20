@@ -31,6 +31,9 @@ Parti dall'issue, non dal diff: rileggi cosa chiedeva e verifica che ci sia tutt
   rotte, input non validato, segreti nel codice.
 - **Test**: verificano davvero il comportamento chiesto; nessun test spento, senza asserzioni
   o indebolito; un test della base cambiato o cancellato deve avere una ragione nell'issue.
+  Se l'issue è un `bug`: metti da parte la sola correzione (i test restano), lancia il test
+  mirato, controlla che sia rosso e rimetti la correzione. Se è verde non riproduce il difetto:
+  riscrivilo. Solo il test mirato, non la suite intera.
 - **Pulizia**: file cancellati per sbaglio o rimasti orfani (confronta con la base quando il
   lavoro sposta o toglie cose), file temporanei, codice morto, dipendenze aggiunte senza uso.
 - **Documentazione**: è allineata al cambiamento.
