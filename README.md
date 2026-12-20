@@ -76,6 +76,7 @@ Tutto `modello-repo/`:
 | Configurazione | `.catena/config.yml` | il progetto |
 | Controlli, immagini, messa online | `.catena/controlli.sh` (obbligatorio), `.catena/build.sh`, `.catena/deploy.sh` | il progetto |
 | Regole per Claude | `CLAUDE.md`, `CODEOWNERS`, modelli di issue e di pull request, `product-owner` | il progetto |
+| Prodotto e dominio | `docs/prodotto/`; `docs/dominio/`, le regole numerate per area (convenzioni nel suo `README.md`) | il progetto |
 
 Per aggiornare un progetto alla versione di oggi del modello si ricopiano i file della colonna
 «il modello» ([prompt/4-aggiorna-dal-modello.md](prompt/4-aggiorna-dal-modello.md)) e si

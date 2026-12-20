@@ -36,7 +36,8 @@ Parti dall'issue, non dal diff: rileggi cosa chiedeva e verifica che ci sia tutt
   riscrivilo. Solo il test mirato, non la suite intera.
 - **Pulizia**: file cancellati per sbaglio o rimasti orfani (confronta con la base quando il
   lavoro sposta o toglie cose), file temporanei, codice morto, dipendenze aggiunte senza uso.
-- **Documentazione**: è allineata al cambiamento.
+- **Documentazione**: è allineata al cambiamento. Le regole di `docs/dominio/` e il codice
+  dicono la stessa cosa.
 
 ## Come lavori
 

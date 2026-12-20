@@ -59,6 +59,7 @@ Copiati e adattati (prima PR):
 | `.github/CODEOWNERS` | `@PROPRIETARIO` diventa l'utente GitHub del proprietario. Se il file esiste già, aggiungi le righe su `/.github/`, `/.catena/`, `/CLAUDE.md`, `/.claude/`: il ruleset di `master` chiede la review del code owner |
 | `.claude/agents/product-owner.md` | la sezione «Fonti»: se il repo ha già visione, roadmap, glossario o simili, indica quelli al posto di `docs/prodotto/*` |
 | `docs/prodotto/visione.md`, `glossario.md`, `decisioni.md` | solo se il repo non ha documenti equivalenti; la visione in tre righe dal README, gli altri come scheletro |
+| `docs/dominio/README.md` | solo se il repo non ha documenti di dominio equivalenti: un dominio già scritto a modo suo resta com'è e non si rinumera. Il README si copia; `ordini.md` è un esempio e non si copia: le aree vere le scrive chi conosce il dominio |
 
 Le cartelle di `cache` vanno in `.gitignore`. Poi lancia le prove del motore:
 

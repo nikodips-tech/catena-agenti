@@ -75,7 +75,9 @@ scrivi la modifica esatta in `consegna.md` e il proprietario la applica.
    origin/<base> <cartella>`) e porta con loro tutto ciò che usano. Non cancellare niente che
    l'issue non chieda di togliere.
 4. Aggiorna la documentazione che il cambiamento rende falsa o incompleta (`docs/`, `README`,
-   `CLAUDE.md` e regole se cambia il modo di lavorare).
+   `CLAUDE.md` e regole se cambia il modo di lavorare). Una regola di dominio numerata
+   (`docs/dominio/`) che cambia si riscrive al suo posto, con il suo ID: non se ne aggiunge
+   una che la contraddice.
 5. Prima di chiudere lancia i controlli completi (`controlli.sh tutto`) e correggi finché sono
    verdi, anche se l'errore viene da codice che non hai scritto: il ramo deve essere verde. La
    catena li rilancia dopo di te: se sono rossi ti richiama con l'errore.
