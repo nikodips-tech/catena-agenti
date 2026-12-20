@@ -329,6 +329,8 @@ if [ -n "$f" ]; then jq -rc "$f" "$src"; else cat "$src"; fi
 FINE
 chmod +x /tmp/bin/gh
 G=/tmp/g; M=/motore/.catena/motore
+PATH=/tmp/bin:$PATH gh_r comando sconosciuto 2> /dev/null && rc=0 || rc=$?
+uguale "gh_r: un errore che non si riprova arriva al chiamante" "$rc" "1"
 gira() { : > $G/azioni; PATH=/tmp/bin:$PATH APP_TOKEN=finto bash "$@" > $G/uscita 2>&1; }
 prv() { jq -n --arg r "$1" --arg b "$2" --arg e "${3:-}" --arg t "${4:-Titolo}" '{number: 5, title: $t, state: "OPEN", headRefName: $r, headRefOid: "abc", baseRefName: $b, mergeable: "MERGEABLE", updatedAt: "2026-12-10T08:00:00Z", labels: ($e | split(",") | map(select(. != "") | {name: .}))}' > $G/pr-view.json; jq -s . $G/pr-view.json > $G/pr-list.json; }
 echo '[]' > $G/commenti.json; echo '[]' > $G/vuoto.json
@@ -392,6 +394,10 @@ i 118 in-corso,vai,task > $G/issue-118.json; i 5 catena > $G/issue-5.json
 gira $M/unione.sh ramo catena/118
 uguale "catena: task di una milestone, squash con Closes" "$(grep '^unione' $G/azioni)" "unione pr merge 5 --squash --delete-branch --subject feat: Task 118 (#118) --body Closes #118 (pull request #5)"
 uguale "catena: dopo l'unione l'issue si chiude" "$(grep -c '^chiusa 118' $G/azioni) $(grep -c 'catena:unita' $G/azioni)" "1 1"
+touch $G/unione-fallisce
+gira $M/unione.sh ramo catena/118
+uguale "catena: unione rifiutata da GitHub, l'issue resta aperta" "$(grep -c '^unione' $G/azioni) $(grep -c '^chiusa\|catena:unita' $G/azioni)" "1 0"
+rm $G/unione-fallisce
 prv catena/118 develop catena,task
 gira $M/unione.sh ramo catena/118
 uguale "catena: in develop con chiusura in produzione, Refs e in-develop" "$(grep -c 'body Refs #118 (pull request #5)' $G/azioni) $(grep -c 'etichetta issues/118 labels\[\]=in-develop' $G/azioni) $(grep -c '^chiusa' $G/azioni)" "1 1 0"

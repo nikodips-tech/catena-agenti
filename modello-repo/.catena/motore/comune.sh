@@ -58,11 +58,12 @@ RAMO_PRODUZIONE=$(cfg ramo_produzione master)
 gh_r() {
   local n=0 out rc err="$TMP_BASE/gh-err.$$"
   while :; do
-    if out=$(gh "$@" 2> "$err"); then
+    out=$(gh "$@" 2> "$err") && rc=0 || rc=$?
+    if [ "$rc" -eq 0 ]; then
       [ -z "$out" ] || printf '%s\n' "$out"
       return 0
     fi
-    rc=$?; n=$((n + 1))
+    n=$((n + 1))
     if [ "$n" -ge 5 ] || ! grep -qiE 'HTTP 5[0-9][0-9]|timeout|timed out|connection|EOF|temporar|secondary rate|try again|TLS|reset by peer' "$err"; then
       cat "$err" >&2
       return "$rc"
